@@ -5,6 +5,12 @@ All user-visible changes to this library. The format follows
 uses [Semantic Versioning](https://semver.org/); before v1.0.0 minor
 versions may break the API.
 
+## Unreleased
+
+- Dependencies: every module requires openresponses v0.0.22, up from
+  v0.0.20; `otel` and `sqlite` require agentsession v0.0.42, the
+  latest.
+
 ## v0.0.42 - 2026-11-26
 
 - **Breaking (format): Format 0.22 (RFC 0001, draft 0.22).** `Format`
