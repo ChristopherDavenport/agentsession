@@ -740,10 +740,10 @@
           "type": "config"
         }
       },
-      "format": "agentsession/0.22",
+      "format": "agentsession/0.23",
       "leaf": "sha256:4fa0efc1956679c1dca8fe4730fbd7a5001c1078a3bf7e4ed5318a3387f241db",
       "main": true,
-      "visible": "sha256:5fbee1f542c2e86c113072bdd60e64619422f6564d0d20b6b7a834285ce337bd"
+      "visible": "sha256:70453b2e1e1222911c998d34133a6a4005429c7c6e8bcc1d147eb6ee3deea015"
     },
     "openresponses": {
       "payload": "openresponses/2026-04-24"

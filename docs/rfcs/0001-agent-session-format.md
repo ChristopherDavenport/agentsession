@@ -1,6 +1,6 @@
 # RFC 0001: Agent Session Format
 
-Status: draft 0.22
+Status: draft 0.23
 Author: Christopher Davenport
 Discussion: to be opened against this repository, then proposed to the
 Open Responses community as a companion specification.
@@ -1411,7 +1411,8 @@ Why a run started and how it ended. Two entries per run, paired by
 - `trigger` on `start` says how the input that started the run arrived,
   in the object `queued` defines: `kind`, `ref` and `source`, each
   opaque but for the `kind` `human`, since 0.21, which says a person
-  sent it (`queued`). It says nothing of the words of the messages the
+  sent it, and the `kind` `callee`, since 0.23, which says it carries
+  the late result of the call its `ref` names (`queued`). It says nothing of the words of the messages the
   run is prompted with: a reader reads each message's from its own
   trigger alone, an `item`'s `source`, never from the run's, since a
   run a person started may be prompted with messages the harness
@@ -1865,7 +1866,8 @@ end.
 - `trigger` says how the input arrived: `kind` is the sort of thing it
   came from, `ref` names the thing itself, `source` names the layer
   that took it. All three are in the harness's own terms and a reader
-  treats them as opaque, but for one `kind` this document defines. This
+  treats them as opaque, but for the `kind`s this document defines,
+  `human` and, since 0.23, `callee`. This
   is where the trigger of an input that
   joins a run already in flight lives, since the `run` start's
   `trigger` and `ref` name what started the run and not what arrived
@@ -1919,6 +1921,28 @@ end.
   member this document does not define, and wherever a `trigger`
   object appears, on a `run` start or as an `item`'s `source`, the
   same holds.
+- The `kind` `callee`, since 0.23, says the input carries the late
+  result of a call: what the callee handed back after the call's turn,
+  such as a task's result, a background process's end or a remote
+  task's completion. `ref` is the `call_id` of that call, a
+  `function_call` before the input on its path, and the member `task`,
+  when present, is the callee's ID for the work, a string, as a peer
+  link's `task` is. It is written on an `item` entry's `source`, a
+  `queued` entry's `trigger` and a `run` start's `trigger` alike. A
+  remote callee's input also carries `from_link`, naming the call's
+  `peer` link; a local one, a process the harness itself ran, has no
+  link, and the kind is what tells a reader that `ref` names a call.
+  The trigger is provenance, as `from_link` is: it does not answer the
+  call, which its output, written in the call's turn, did or does, and
+  a reader building context or the state of a call reads nothing from
+  it. The input is never the person's words: a writer MUST NOT write
+  `callee` on an input a person sent, and a reader reads a `user`
+  message carrying it as composed, by the list above. A writer MUST
+  NOT write `callee` without `ref`. A tool that checks a file reports
+  a `callee` trigger whose `ref` names no `function_call` before its
+  entry on the path. A reader reads the kind by its form in a file of
+  any minor; one a writer before 0.23 used as its own term, whose
+  `ref` names no call, is reported by that check and kept as written.
 - `ref` names the queued input in the harness's own terms, for a
   caller holding a handle to it.
 - A `queued` entry with no `item` entry naming it in `queued_from`,
@@ -2869,8 +2893,9 @@ A redactor:
   `run`'s `phase`, `source` and `reason`, a `queued` entry's `mode`, a
   `decision`'s `verdict` and `by`, an `env` entry's `workspace` `kind`, a
   `link`'s `rel` and `cancel`, an `outcome`'s `kind`, and, since 0.21, a
-  trigger's `kind` while it holds `human`, on a `queued` entry's and a
-  `run` start's `trigger` and an `item`'s `source`; and in the
+  trigger's `kind` while it holds `human`, or, since 0.23, `callee`, on
+  a `queued` entry's and a `run` start's `trigger` and an `item`'s
+  `source`; and in the
   payload, wherever an entry holds an item (an `item`'s, a `queued`
   entry's and a `result`'s `item`, a compaction's `summary` and `pinned`,
   a branch summary's `summary`), the item's `type`, `role`, `status` and
@@ -2912,7 +2937,8 @@ A redactor:
   redaction never certifies a request the original could not.
 
 Some strings tie entries together: a `call_id` pairs a call with its
-output, dispatch and links, a `spawn_id` a host-started child's link
+output, dispatch and links, and, since 0.23, with the `ref` of a
+`callee` trigger (`queued`), a `spawn_id` a host-started child's link
 with its header, a subsession's ID is derived from its parent's, and a
 session ID is tied to the text that quotes it. A redactor that changes
 one changes every one in step, and across sessions redacted alongside,
@@ -3582,13 +3608,13 @@ The 0.x series is exempt from that rule until the first release. A 0.x
 minor MAY change the envelope, the header or the context algorithm, and
 a reader of 0.x supports the minors it names rather than every minor of
 the major. The guarantee that a reader of a major reads every minor of
-it begins at 1.0. A reader of 0.22 reads a 0.5 to 0.21 file
-as it stands, since 0.6 to 0.22 add optional members, elements and
-relations, 0.15 a record entry type and 0.16 a file beside a sidecar blob and an `omit` member, 0.17 an `item` member and defined `source` values, 0.18 a second form of that member, 0.19 a link member and a second form of `subsession`, 0.20 a redaction rule alone, 0.21 record members on a `queued` entry and a `compaction`, a defined trigger `kind` and a wider copy of `trust`, 0.22 an `env` member, 0.10, 0.11 and 0.14 relax a rule or two each, and the hashes do not change, save for the few rules each minor's changes below say read
+it begins at 1.0. A reader of 0.23 reads a 0.5 to 0.22 file
+as it stands, since 0.6 to 0.23 add optional members, elements and
+relations, 0.15 a record entry type and 0.16 a file beside a sidecar blob and an `omit` member, 0.17 an `item` member and defined `source` values, 0.18 a second form of that member, 0.19 a link member and a second form of `subsession`, 0.20 a redaction rule alone, 0.21 record members on a `queued` entry and a `compaction`, a defined trigger `kind` and a wider copy of `trust`, 0.22 an `env` member, 0.23 a defined trigger `kind` and its member, 0.10, 0.11 and 0.14 relax a rule or two each, and the hashes do not change, save for the few rules each minor's changes below say read
 an earlier file differently; a member a later minor defines that an earlier file holds
 in another form, which it was free to while the name was undefined, is
 a member the reader does not know, and is preserved as one. A reader
-of 0.22 MUST read a 0.x file earlier than 0.5 by migrating it in memory: walk the entries in file order, rewrite
+of 0.23 MUST read a 0.x file earlier than 0.5 by migrating it in memory: walk the entries in file order, rewrite
 each `ts` to the one form the envelope table requires, converting a non-UTC
 offset to UTC with the instant unchanged and, as a writer does,
 truncating a fraction to nine digits and writing a second `60` as `59`,
@@ -3806,6 +3832,27 @@ This RFC takes pi's tree and lifecycle model, Codex's choice of the wire
 item as payload, ATIF's discipline about copied context and
 versioning, and adds the entries that none of them record: runs,
 dispatches and decisions, environment, outcome and cross-session links.
+
+## Changes since 0.22
+
+A trigger `kind` the format defines for the late result of a call. A
+0.22 file is a 0.23 file that holds no `callee` trigger, and no hash
+changes. A writer of 0.23 raises every file it appends to, as
+Versioning says, so every reader of 0.22 refuses those files until it
+is upgraded.
+
+- A trigger's `kind` `callee` says the input carries the late result
+  of the call whose `call_id` its `ref` names, a `function_call` before
+  it on the path, and its `task`, when present, is the callee's ID for
+  the work (`queued`). It is provenance and does not answer the call;
+  it is never the person's words. A tool that checks a file reports a
+  `callee` trigger whose `ref` names no call before it. A redactor
+  keeps the kind as written and changes the `ref` in step with the
+  call IDs (Redaction). 0.22 left every kind but `human` opaque, so a
+  task's result that a harness ran itself, which has no `peer` link to
+  name in `from_link`, could not be told from a scheduled input whose
+  `ref` happened to look like a call ID, and a reader could not follow
+  it to its call.
 
 ## Changes since 0.21
 

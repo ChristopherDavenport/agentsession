@@ -5,6 +5,24 @@ All user-visible changes to this library. The format follows
 uses [Semantic Versioning](https://semver.org/); before v1.0.0 minor
 versions may break the API.
 
+## Unreleased
+
+- **Breaking (format): Format 0.23 (RFC 0001, draft 0.23).** `Format`
+  and `FormatMinor` name 0.23, so a writer raises every file it appends
+  to and a reader of 0.22 refuses it; a 0.5 to 0.22 file reads as it
+  stands and no entry hash moves. The generated fixtures, the otel
+  copies and the export goldens carry the new header.
+- **The trigger kind `callee` (RFC 0001, queued, since 0.23).**
+  `TriggerCallee` marks an input carrying the late result of the call
+  its `ref` names by `call_id`, such as a task's result; its `task`
+  member is the callee's ID for the work. `NewCalleeTrigger` builds one
+  and `Trigger.CalleeTask` reads the task back. `VerifyRecords` reports
+  `ErrBadCalleeRef` for a callee trigger (an item's `source`, a queued
+  entry's or a run start's `trigger`) whose ref names no function call
+  before it on the path. A rewrite keeps the kind as written and its
+  ref with the call IDs. `WordsOf` reads a message carrying it as
+  composed, as for any kind but `human`.
+
 ## v0.0.43 - 2026-12-05
 
 - Dependencies: every module requires openresponses v0.0.22, up from

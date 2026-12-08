@@ -293,6 +293,43 @@ func (e *DecisionEntry) WithArgs(args json.RawMessage) *DecisionEntry {
 // [WordsOf] reads it.
 const TriggerHuman = "human"
 
+// TriggerCallee is the trigger kind RFC 0001 defines since 0.23 for the
+// late result of a call: an input whose trigger has it carries what the
+// call its Ref names, by call_id, handed back after the call's turn,
+// such as a task's result or a background process's end. Its member
+// task, when present, is the callee's ID for the work. The call is a
+// function call before the input on its path, which
+// [Session.VerifyRecords] checks ([ErrBadCalleeRef]). The trigger is
+// provenance, as from_link is: it does not answer the call. It is never
+// the person's, so [WordsOf] reads a message carrying it as
+// [WordsComposed]. [NewCalleeTrigger] builds one.
+const TriggerCallee = "callee"
+
+// NewCalleeTrigger returns a trigger of the kind [TriggerCallee] for the
+// late result of the call callID, carrying task, the callee's ID for
+// the work, when it is not empty.
+func NewCalleeTrigger(callID, task string) *Trigger {
+	t := &Trigger{Kind: TriggerCallee, Ref: callID}
+	if task != "" {
+		_ = t.SetMember("task", task) // a string always marshals
+	}
+	return t
+}
+
+// CalleeTask returns the task member of a [TriggerCallee] trigger, the
+// callee's ID for the work, or "" when the trigger is nil, of another
+// kind, or carries no task as a string.
+func (t *Trigger) CalleeTask() string {
+	if t == nil || t.Kind != TriggerCallee {
+		return ""
+	}
+	var task string
+	if json.Unmarshal(t.Unknown["task"], &task) != nil {
+		return ""
+	}
+	return task
+}
+
 // Words says whose words an input message is, as RFC 0001 reads its
 // trigger ([WordsOf]).
 type Words uint8
