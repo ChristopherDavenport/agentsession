@@ -460,7 +460,7 @@ func TestRewriteTableClassifiesEveryMember(t *testing.T) {
 		typ := reflect.TypeOf(mk()).Elem()
 		got, payload := map[string]bool{}, map[string]bool{}
 		stringMembers(typ, nil, pkg, got, payload)
-		known := map[string]bool{}
+		known, conditional := map[string]bool{}, map[string]bool{}
 		for _, sp := range bodyMembers[name] {
 			m := strings.Join(sp.path, "/")
 			if sp.role == roleDataKeys {
@@ -472,11 +472,16 @@ func TestRewriteTableClassifiesEveryMember(t *testing.T) {
 				continue
 			}
 			known[m] = true
+			if sp.when != nil {
+				// An ID only under a condition (a callee trigger's ref is
+				// a call ID; another kind's is text): body text too.
+				conditional[m] = true
+			}
 		}
 		listed := map[string]bool{}
 		for _, m := range coreStringMembers[name] {
 			listed[m] = true
-			if known[m] {
+			if known[m] && !conditional[m] {
 				t.Errorf("%s: %s is both in the table and listed as body text", name, m)
 			}
 			if !got[m] {

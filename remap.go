@@ -282,10 +282,12 @@ var bodyMembers = map[string][]special{
 			return e.(*ItemEntry).InstructionsLayers != nil
 		}},
 		{path: memberPath("item", "call_id"), role: roleCallID},
-		closed(memberPath("source", "kind"), TriggerHuman),
+		closed(memberPath("source", "kind"), TriggerHuman, TriggerCallee),
+		{path: memberPath("source", "ref"), role: roleCallID, when: func(e Entry) bool { return calleeRef(e.(*ItemEntry).Source) }},
 	}),
 	TypeQueued: joined(itemMembers("item"), []special{
-		closed(memberPath("trigger", "kind"), TriggerHuman),
+		closed(memberPath("trigger", "kind"), TriggerHuman, TriggerCallee),
+		{path: memberPath("trigger", "ref"), role: roleCallID, when: func(e Entry) bool { return calleeRef(e.(*QueuedEntry).Trigger) }},
 		{path: memberPath("item", "call_id"), role: roleCallID},
 		closed(memberPath("mode"), ModeSteer, ModeFollowUp),
 		{path: memberPath("trust", "reads", "[]"), role: roleFixed, when: func(e Entry) bool { return e.(*QueuedEntry).Trust != nil }},
@@ -338,7 +340,8 @@ var bodyMembers = map[string][]special{
 	}),
 	TypeRun: {
 		{path: memberPath("pending", "[]"), role: roleCallID},
-		closed(memberPath("trigger", "kind"), TriggerHuman),
+		closed(memberPath("trigger", "kind"), TriggerHuman, TriggerCallee),
+		{path: memberPath("trigger", "ref"), role: roleCallID, when: func(e Entry) bool { return calleeRef(e.(*RunEntry).Trigger) }},
 		closed(memberPath("phase"), RunStart, RunEnd),
 		closed(memberPath("source"), SourceInput, SourceResume),
 		closed(memberPath("reason"), ReasonDone, ReasonStopped, ReasonInterrupted, ReasonInputRequired, ReasonAborted, ReasonError),
@@ -1058,4 +1061,11 @@ func sortedKeys(obj map[string]any) []string {
 // pointerToken escapes a member name for an RFC 6901 pointer.
 func pointerToken(k string) string {
 	return strings.ReplaceAll(strings.ReplaceAll(k, "~", "~0"), "/", "~1")
+}
+
+// calleeRef reports whether t is a trigger of the kind [TriggerCallee]
+// with a ref, which names a call by its call_id and so changes in step
+// with the call IDs (RFC 0001, Redaction, since 0.23).
+func calleeRef(t *Trigger) bool {
+	return t != nil && t.Kind == TriggerCallee && t.Ref != ""
 }

@@ -1058,7 +1058,8 @@ var ErrRecordMissing = errors.New("agentsession: promised record entry missing")
 // the segment, no dispatch or decision follows a reject or an answer
 // on the same call, no answer, reject or dispatch follows an output and
 // no reject a dispatch but a withdrawal, every item's from_link names a
-// peer link before it, no copied_from names this session, no dispatch or
+// peer link before it, every callee trigger names a function call before
+// its input (since 0.23), no copied_from names this session, no dispatch or
 // decision names a copied call and every output of one is marked copied,
 // every item that drains a queued input carries what the queued entry
 // carries for it (since 0.21), and, when the header names dispatch in records,
@@ -1091,6 +1092,9 @@ func (s *Session) VerifyRecords(leaf string) error {
 		return err
 	}
 	if err := verifyFromLinks(path); err != nil {
+		return err
+	}
+	if err := verifyCalleeRefs(path); err != nil {
 		return err
 	}
 	if err := verifyCopied(s.ID(), path); err != nil {
@@ -1340,6 +1344,14 @@ var ErrSpawnIDRepeated = errors.New("agentsession: spawn ID repeated")
 // notice included, since a cancel notice names no callee.
 var ErrBadFromLink = errors.New("agentsession: from_link names no peer link before the item")
 
+// ErrBadCalleeRef is returned by [Session.VerifyRecords] for an input
+// whose trigger has the kind [TriggerCallee] and a ref that names no
+// function call before it on its path by call_id: an item's source, a
+// queued entry's trigger or a run start's (RFC 0001, queued, since
+// 0.23). A callee trigger carries the late result of the call it names,
+// so that call came first.
+var ErrBadCalleeRef = errors.New("agentsession: callee trigger names no function call before the input")
+
 // ErrCopiedCall is returned when a dispatch, a decision or a result is
 // appended whose target is a copied call, and by [Session.VerifyRecords] for a
 // path that holds one: a copied call was made in another session, and
@@ -1411,6 +1423,39 @@ func verifyFromLinks(path []Entry) error {
 			if v.FromLink != "" && !peers[v.FromLink] {
 				return fmt.Errorf("%w: item %s names %s", ErrBadFromLink, v.ID, v.FromLink)
 			}
+		}
+	}
+	return nil
+}
+
+// verifyCalleeRefs checks every callee trigger on a path, an item's
+// source, a queued entry's trigger and a run start's, against the
+// function calls before it.
+func verifyCalleeRefs(path []Entry) error {
+	calls := map[string]bool{} // call_id -> a function call before
+	check := func(id string, t *Trigger) error {
+		if t != nil && t.Kind == TriggerCallee && !calls[t.Ref] {
+			return fmt.Errorf("%w: %s names %q", ErrBadCalleeRef, id, t.Ref)
+		}
+		return nil
+	}
+	for _, e := range path {
+		var err error
+		switch v := e.(type) {
+		case *ItemEntry:
+			err = check(v.ID, v.Source)
+			if c, ok := v.Item.(*openresponses.FunctionCall); ok {
+				calls[c.CallID] = true
+			}
+		case *QueuedEntry:
+			err = check(v.ID, v.Trigger)
+		case *RunEntry:
+			if v.Phase == RunStart {
+				err = check(v.ID, v.Trigger)
+			}
+		}
+		if err != nil {
+			return err
 		}
 	}
 	return nil

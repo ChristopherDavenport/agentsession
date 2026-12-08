@@ -256,10 +256,10 @@
           "type": "compaction"
         }
       },
-      "format": "agentsession/0.22",
+      "format": "agentsession/0.23",
       "leaf": "sha256:5e1ed297f45cb8ce244dcc763073d935f01a583671716d348f8be4dec9225d95",
       "main": true,
-      "visible": "sha256:1558741600c6db352dbdccf2d8f95954c97519d8748fa61dff856a0e7f097b42"
+      "visible": "sha256:221f0232deec1c9fa4274ad4a74ca0923692933ab7e861029338f8b055ae4701"
     },
     "openresponses": {
       "payload": "openresponses/2026-04-24"
