@@ -4,7 +4,7 @@
   "trajectory_id": "sha256:d31d9c2c2d584e86ffa9dbb04a94646f46d6400c0f4474522b06515d235ff9e7",
   "agent": {
     "name": "agentsession",
-    "version": "agentsession/0.23",
+    "version": "agentsession/0.24",
     "model_name": "gpt-5"
   },
   "steps": [
@@ -165,10 +165,10 @@
           "type": "config"
         }
       },
-      "format": "agentsession/0.23",
+      "format": "agentsession/0.24",
       "leaf": "sha256:d31d9c2c2d584e86ffa9dbb04a94646f46d6400c0f4474522b06515d235ff9e7",
       "main": true,
-      "visible": "sha256:4ef814c9c1074616a0e02d4bf89dd897c35aebe1c4dc6e641c201a73eb0871b8"
+      "visible": "sha256:ff9caaf9e35ed9b89b19b1bf4dbeed834a9bf113fbe0234e4c8e0909f7b3d033"
     },
     "openresponses": {
       "payload": "openresponses/2026-04-24"
@@ -599,7 +599,7 @@
               "type": "item"
             }
           },
-          "format": "agentsession/0.23",
+          "format": "agentsession/0.24",
           "leaf": "sha256:1bee2b136e9cfde9316d43d07c09e822b14118db88898ba9edc914310473792a",
           "main": true,
           "redacted": true,
@@ -607,7 +607,7 @@
             "profile": "test/v1",
             "session": "01995b2a-0000-7000-8000-000000000001"
           },
-          "visible": "sha256:089cfaea10b1755c93b3a5fbccc61d4e20aac4a51c2c09e211937346c521b20a"
+          "visible": "sha256:13673b88ef22b9daaf1d4104e361b05d8c730a2e87fa617535a1c14d34e062f1"
         },
         "openresponses": {
           "payload": "openresponses/2026-04-24"

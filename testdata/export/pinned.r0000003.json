@@ -338,10 +338,10 @@
           "type": "compaction"
         }
       },
-      "format": "agentsession/0.23",
+      "format": "agentsession/0.24",
       "leaf": "sha256:cdf62b2f1a34e4de8b0773622e5fca4ac3c9f2f25348e49dbb5cbfb6b7ae12ed",
       "main": true,
-      "visible": "sha256:9c10b0d3e072f848ca4ed0c49933f68f6727ab553d0a2a0e4ef805c0cb148ff5"
+      "visible": "sha256:661168e74a6073b32b0ac85791da59672c1f2fd7b29fe6fca165a693c2ff81ef"
     },
     "openresponses": {
       "payload": "openresponses/2026-04-24"

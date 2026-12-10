@@ -259,7 +259,8 @@ func TestNoRaise(t *testing.T) {
 		{"0.19, typed, to 0.20", Header{Format: "agentsession/0.19", Redacted: true, RedactedFrom: &RedactedFrom{Session: "o"}}, "agentsession/0.20", true},
 		{"0.20, typed, to 0.21", Header{Format: "agentsession/0.20", Redacted: true, RedactedFrom: &RedactedFrom{Session: "o"}}, "agentsession/0.21", true},
 		{"0.21, typed, to 0.22", Header{Format: "agentsession/0.21", Redacted: true, RedactedFrom: &RedactedFrom{Session: "o"}}, "agentsession/0.22", true},
-		{"0.22, typed, to 0.23", Header{Format: "agentsession/0.22", Redacted: true, RedactedFrom: &RedactedFrom{Session: "o"}}, Format, true},
+		{"0.22, typed, to 0.23", Header{Format: "agentsession/0.22", Redacted: true, RedactedFrom: &RedactedFrom{Session: "o"}}, "agentsession/0.23", true},
+		{"0.23, typed, to 0.24", Header{Format: "agentsession/0.23", Redacted: true, RedactedFrom: &RedactedFrom{Session: "o"}}, Format, true},
 	} {
 		h := tt.h
 		err := h.Raise(tt.to)

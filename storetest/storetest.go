@@ -105,6 +105,7 @@ func Run(t *testing.T, opts Options) {
 	t.Run("Delete", func(t *testing.T) { testDelete(t, opts) })
 	t.Run("Fork", func(t *testing.T) { testFork(t, opts) })
 	t.Run("ForkPrefix", func(t *testing.T) { testForkPrefix(t, opts) })
+	t.Run("SubsessionFork", func(t *testing.T) { testSubsessionFork(t, opts) })
 	t.Run("Read", func(t *testing.T) { testRead(t, opts) })
 	t.Run("Search", func(t *testing.T) { testSearch(t, opts) })
 	t.Run("Follow", func(t *testing.T) { testFollow(t, opts) })
@@ -737,6 +738,66 @@ func testDurableLeaf(t *testing.T, opts Options) {
 // honour, so the failure lands at the call that made it and never at
 // the first append; the fork's appends reach neither the origin nor its
 // file, and with a persistent store both read back as they were.
+// testSubsessionFork: a subsession that inherits its parent's context
+// is a fork whose header also carries spawned_by (RFC 0002). Two
+// attempts of one call are each a session of its own at the one base,
+// each linked from the parent by the call, and the links verify
+// against the headers.
+func testSubsessionFork(t *testing.T, opts Options) {
+	ctx := context.Background()
+	st := opts.New(t)
+	o, err := st.Create(ctx, agentsession.Header{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	parent := o.ID()
+	if _, err := st.Append(ctx, parent, &agentsession.ConfigEntry{Model: "m"}); err != nil {
+		t.Fatal(err)
+	}
+	base, err := st.Append(ctx, parent, agentsession.NewItemEntry(openresponses.UserText("q")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.Append(ctx, parent, &agentsession.ItemEntry{Item: &openresponses.FunctionCall{CallID: "call_1", Name: "fork", Arguments: `{}`}}); err != nil {
+		t.Fatal(err)
+	}
+	for n := 0; n < 2; n++ {
+		id := agentsession.SubsessionAttemptID(parent, "call_1", n)
+		if _, err := st.Append(ctx, parent, agentsession.NewSubsessionLink(id, "call_1")); err != nil {
+			t.Fatalf("link attempt %d: %v", n, err)
+		}
+		sub, err := st.Create(ctx, agentsession.Header{ID: id, ParentSession: parent, Base: base, SpawnedBy: "call_1"})
+		if err != nil {
+			t.Fatalf("Create attempt %d of a subsession with a base: %v", n, err)
+		}
+		if h := sub.Header(); h.Base != base || h.ParentSession != parent || h.SpawnedBy != "call_1" || sub.Leaf() != base || !sub.Prefix(base) {
+			t.Errorf("attempt %d: header base %q parent %q spawned_by %q, leaf %s", n, h.Base, h.ParentSession, h.SpawnedBy, sub.Leaf())
+		}
+		own, err := st.Append(ctx, id, agentsession.NewItemEntry(openresponses.UserText("the brief")))
+		if err != nil {
+			t.Fatalf("attempt %d's first append: %v", n, err)
+		}
+		if sub, err = st.Open(ctx, id); err != nil {
+			t.Fatal(err)
+		}
+		if e, ok := sub.Entry(own); !ok || e.Base().Parent != base || sub.Prefix(own) {
+			t.Errorf("attempt %d's own entry does not hang from the base", n)
+		}
+	}
+	if o, err = st.Open(ctx, parent); err != nil {
+		t.Fatal(err)
+	}
+	if err := o.VerifyLinks(func(id string) (*agentsession.Session, error) {
+		s, err := st.Open(ctx, id)
+		if errors.Is(err, agentsession.ErrNoSession) {
+			return nil, nil
+		}
+		return s, err
+	}); err != nil {
+		t.Errorf("VerifyLinks over two attempts of one call, each with a base: %v", err)
+	}
+}
+
 func testFork(t *testing.T, opts Options) {
 	ctx := context.Background()
 	st := opts.New(t)
