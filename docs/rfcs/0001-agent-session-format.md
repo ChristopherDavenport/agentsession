@@ -1,6 +1,6 @@
 # RFC 0001: Agent Session Format
 
-Status: draft 0.23
+Status: draft 0.24
 Author: Christopher Davenport
 Discussion: to be opened against this repository, then proposed to the
 Open Responses community as a companion specification.
@@ -2213,7 +2213,10 @@ A reference to another session, for subagents and forks.
 it, SHOULD be written when the call is dispatched,
 before the `dispatch` entry and before the child's header exists, so a
 link whose session cannot be found means the child never started
-rather than a child that was never linked.
+rather than a child that was never linked. A retry of the call is
+another session (Header), and has a link of its own: several
+`subsession` links may carry one `call_id`, each naming one attempt's
+session, whose header carries that `call_id` in `spawned_by`.
 
 A child the host started for this session, and not a function call,
 such as a pass that consolidates memory after a turn, is a
@@ -2385,8 +2388,8 @@ projection has to guess.
 
 **Cost across sessions.** A reader that reports what a path cost,
 including the work it delegated, SHOULD add to the path's own cost the
-cost of each session that a `subsession` link on the path names, the
-prefix included and cancel notices excepted. A session that several
+cost of each session that a `subsession` link on the path names,
+cancel notices excepted. A session that several
 links name is counted once. A child's cost is the cost of the child's
 path to the leaf named in `parents` by the entry that carries the
 call's output, or, for a child the host started, by the first entry
@@ -2399,6 +2402,19 @@ prefix they share is counted once. The child's cost is computed by this same rul
 the child's own children. Each model call is priced as the reader
 prices the path's own calls, at the model that served it in the child
 and not at the parent's.
+
+Since 0.24 an entry is counted once in all that the reader reports,
+and not only once in each child. The path's own entries are counted
+first, then each child in the order the links first name them, a
+child before its own children; a child's cost leaves out every entry
+counted before it. Entries are one when their `id`s are equal. This
+is what a child with a `base` needs: it opens with the path to its
+base, entries of the session it was forked from, which that session's
+cost already holds, so a child forked from the path is counted for
+what it wrote and not for the conversation it inherited, and two
+children forked at one base do not each count it. 0.17 to 0.23
+counted a child's path "the prefix included", which counted the
+parent's own model calls once more in every child that inherited them.
 
 Since 0.18 a child is priced when every model call of it that records
 usage is priced; a call that records no usage adds nothing, as on the
@@ -3608,13 +3624,13 @@ The 0.x series is exempt from that rule until the first release. A 0.x
 minor MAY change the envelope, the header or the context algorithm, and
 a reader of 0.x supports the minors it names rather than every minor of
 the major. The guarantee that a reader of a major reads every minor of
-it begins at 1.0. A reader of 0.23 reads a 0.5 to 0.22 file
-as it stands, since 0.6 to 0.23 add optional members, elements and
-relations, 0.15 a record entry type and 0.16 a file beside a sidecar blob and an `omit` member, 0.17 an `item` member and defined `source` values, 0.18 a second form of that member, 0.19 a link member and a second form of `subsession`, 0.20 a redaction rule alone, 0.21 record members on a `queued` entry and a `compaction`, a defined trigger `kind` and a wider copy of `trust`, 0.22 an `env` member, 0.23 a defined trigger `kind` and its member, 0.10, 0.11 and 0.14 relax a rule or two each, and the hashes do not change, save for the few rules each minor's changes below say read
+it begins at 1.0. A reader of 0.24 reads a 0.5 to 0.23 file
+as it stands, since 0.6 to 0.24 add optional members, elements and
+relations, 0.15 a record entry type and 0.16 a file beside a sidecar blob and an `omit` member, 0.17 an `item` member and defined `source` values, 0.18 a second form of that member, 0.19 a link member and a second form of `subsession`, 0.20 a redaction rule alone, 0.21 record members on a `queued` entry and a `compaction`, a defined trigger `kind` and a wider copy of `trust`, 0.22 an `env` member, 0.23 a defined trigger `kind` and its member, 0.24 a rule for reporting cost alone, 0.10, 0.11 and 0.14 relax a rule or two each, and the hashes do not change, save for the few rules each minor's changes below say read
 an earlier file differently; a member a later minor defines that an earlier file holds
 in another form, which it was free to while the name was undefined, is
 a member the reader does not know, and is preserved as one. A reader
-of 0.23 MUST read a 0.x file earlier than 0.5 by migrating it in memory: walk the entries in file order, rewrite
+of 0.24 MUST read a 0.x file earlier than 0.5 by migrating it in memory: walk the entries in file order, rewrite
 each `ts` to the one form the envelope table requires, converting a non-UTC
 offset to UTC with the instant unchanged and, as a writer does,
 truncating a fraction to nine digits and writing a second `60` as `59`,
@@ -3832,6 +3848,32 @@ This RFC takes pi's tree and lifecycle model, Codex's choice of the wire
 item as payload, ATIF's discipline about copied context and
 versioning, and adds the entries that none of them record: runs,
 dispatches and decisions, environment, outcome and cross-session links.
+
+## Changes since 0.23
+
+A rule for a reader that reports cost, and nothing a file may hold. A
+0.23 file is a 0.24 file, and no hash changes. A writer of 0.24 raises
+every file it appends to, as Versioning says, so every reader of 0.23
+refuses those files until it is upgraded.
+
+- A reader that reports what a path cost with the work it delegated
+  counts each entry once across the path and every session it counts,
+  the path first and each child before its own children (`link`, Cost
+  across sessions). 0.17 to 0.23 counted each child's path with its
+  prefix, so a child with a `base`, forked from its parent's
+  conversation, was counted for the parent's model calls up to the
+  base as well as its own, and the parent for them too. A reader of
+  0.24 applies the rule to a file of any minor: what it reports for an
+  earlier file whose path names a child with a `base` is lower by the
+  calls counted twice, and the same for every other file. A child
+  with no `base` shares no entry with its parent, and is counted as
+  before.
+- A retry of a call is another session, as the header table says,
+  and `link` now says what follows: each attempt has a
+  `subsession` link of its own, the links of one call's attempts carry
+  the same `call_id`, and each attempt's header carries it in
+  `spawned_by`. This is a clarification: no rule refused it, and the
+  check of a link against its child's header passes for each.
 
 ## Changes since 0.22
 

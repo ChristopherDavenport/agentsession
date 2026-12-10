@@ -243,13 +243,13 @@
           "type": "item"
         }
       },
-      "format": "agentsession/0.23",
+      "format": "agentsession/0.24",
       "labels": {
         "sha256:d5fb4724d28690ce84fa6970b57ec286c645d3493939c71e0b2e07509573a0d2": "fork"
       },
       "leaf": "sha256:0b9d4d6fb06c6ad39d8ebf31be35bde8f499a5fe45d976c556625edb12f7bf9c",
       "name": "Branching demo",
-      "visible": "sha256:480a036ee70a0eebdf7bc28da744b9eb992727cfcdd4fbbcd7dd8949004520a0"
+      "visible": "sha256:cacf0a4ce5f68b6da4cdc84a5958822e679ac80e02056f7467730d5d6c6fc1c1"
     },
     "openresponses": {
       "payload": "openresponses/2026-04-24"

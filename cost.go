@@ -102,7 +102,12 @@ type Delegated struct {
 	Leaves []DelegatedLeaf
 	// Calls are the model calls on the union of the child's paths to its
 	// Leaves, each entry once, each priced at the model that served it in
-	// the child.
+	// the child. Since 0.24 they leave out every entry counted before
+	// the child: one on the path the work was delegated from, or in a
+	// session before this one in the order [DelegatedWork] returns them,
+	// a child before its own children. So a child with a base, a fork,
+	// holds its own calls and none of the prefix's, which are its
+	// parent's.
 	Calls []ModelCall
 	// Children are the child's own delegated sessions, counted by the
 	// same rule.
@@ -141,7 +146,10 @@ var ErrChildElsewhere = errors.New("agentsession: delegated session held in anot
 // or, for a child the host started (a link carrying a spawn_id, or, from
 // before 0.19, neither member), the leaf the first entry after the link
 // on the path names in parents, or else the child's resume leaf. Its own children are counted by the
-// same rule. A child resolve cannot read, or that holds no entry by the leaf
+// same rule. Since 0.24 an entry is counted once in all: a child's
+// calls leave out an entry the path holds, or a session returned before
+// it, so the prefix a child with a base opens with is counted where it
+// was written, on the path, and not again in each child forked from it. A child resolve cannot read, or that holds no entry by the leaf
 // named, is reported in unread and left out ([ErrChildNotFound]). A
 // subsession link carrying a url names a callee in another system: it is
 // counted when resolve holds its session, and otherwise reported in
@@ -262,6 +270,14 @@ func DelegatedWork(path []Entry, resolve func(id string) (*Session, error)) (chi
 			changed = true
 		}
 	}
+	// An entry is counted once in all: on the path, or else in the
+	// first session, in the order returned, that holds it (RFC 0001,
+	// link, Cost across sessions, since 0.24). An entry's ID is its
+	// hash, so a fork's prefix entries are its origin's by ID.
+	counted := map[string]bool{}
+	for _, c := range ModelCalls(path) {
+		counted[c.Entry.Base().ID] = true
+	}
 	var build func(parent string) []Delegated
 	build = func(parent string) []Delegated {
 		var out []Delegated
@@ -271,7 +287,6 @@ func DelegatedWork(path []Entry, resolve func(id string) (*Session, error)) (chi
 				continue
 			}
 			d := n.d
-			counted := map[string]bool{}
 			for _, p := range paths(n) {
 				for _, c := range ModelCalls(p) {
 					if eid := c.Entry.Base().ID; !counted[eid] {

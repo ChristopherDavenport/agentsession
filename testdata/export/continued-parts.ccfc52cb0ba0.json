@@ -173,7 +173,7 @@
           "type": "response"
         }
       },
-      "format": "agentsession/0.23",
+      "format": "agentsession/0.24",
       "leaf": "sha256:ccfc52cb0ba02f28c845d0e219cee8430f0fcf748b06dbcc25c5e6c26247e46e",
       "main": true,
       "parent_session": "01995b2a-0000-7000-8000-000000000048",
@@ -183,7 +183,7 @@
           "untrusted"
         ]
       },
-      "visible": "sha256:3ec14a0e3a8d25b711169d8e1be1cd3f096c324b2b0129d87bbc3bac8b161744"
+      "visible": "sha256:402810a08636ab21600fb0b649c8210be35c99e426378733a2b50779b81b39d8"
     },
     "openresponses": {
       "payload": "openresponses/2026-04-24"

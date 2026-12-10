@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -69,10 +70,29 @@ func newUniqueEntryID(taken func(string) bool) string {
 // subsession: a UUIDv5 under the nil namespace over
 // "<parent session id>/<call_id>", so a reader can compute the child's
 // ID from the parent's link or function call alone, before or after
-// the child exists. A second child for the same call appends a new
-// root to the existing child session rather than minting a second ID.
+// the child exists. It is the call's first attempt's: a retry of the
+// call is another session, [SubsessionAttemptID]'s. A writer that runs
+// a call again in the session of its first attempt instead appends a
+// new root there, which a session with a base cannot hold, so a
+// subsession that is a fork takes a session an attempt.
 func SubsessionID(parentSessionID, callID string) string {
 	return uuidv5(parentSessionID + "/" + callID)
+}
+
+// SubsessionAttemptID derives the session ID the format recommends for
+// the n-th attempt after the first of the call callID (RFC 0001,
+// Header): a UUIDv5 under the nil namespace over
+// "<parent session id>/<call_id>/<n>", and [SubsessionID] of the call
+// for n of 0 or less, the first attempt. A writer needs no counter:
+// the attempt it makes next is the first whose session its store does
+// not hold, which a restart finds again. Each attempt has a subsession
+// link of its own in the parent, every one carrying the call's
+// call_id, and a header whose spawned_by is that call_id.
+func SubsessionAttemptID(parentSessionID, callID string, n int) string {
+	if n <= 0 {
+		return SubsessionID(parentSessionID, callID)
+	}
+	return uuidv5(parentSessionID + "/" + callID + "/" + strconv.Itoa(n))
 }
 
 // SpawnedSessionID derives the session ID the format recommends for a

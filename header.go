@@ -13,7 +13,7 @@ import (
 )
 
 // Format is the session format version this package writes.
-const Format = "agentsession/0.23"
+const Format = "agentsession/0.24"
 
 // FormatMajor is the major version of the format this package reads.
 // Any minor version of it is accepted; files are migrated in memory.
@@ -397,8 +397,10 @@ func (h *Header) fill(now time.Time) {
 // file that holds none of them. 0.22 adds an env entry's checkouts
 // ([Checkout]); a 0.21 file is a 0.22 file that holds none. 0.23
 // defines the trigger kind callee ([TriggerCallee]) and its task member;
-// a 0.22 file is a 0.23 file that holds none.
-const FormatMinor = 23
+// a 0.22 file is a 0.23 file that holds none. 0.24 changes a rule for
+// readers alone, the cost of delegated work, each entry once across
+// the sessions counted ([DelegatedWork]); a 0.23 file is a 0.24 file.
+const FormatMinor = 24
 
 // hashedMinor is the first minor whose entry ids are envelope hashes.
 // A file below it is rehashed on read.

@@ -5,6 +5,29 @@ All user-visible changes to this library. The format follows
 uses [Semantic Versioning](https://semver.org/); before v1.0.0 minor
 versions may break the API.
 
+## Unreleased
+
+- **Breaking (format): Format 0.24 (RFC 0001, draft 0.24).** `Format`
+  and `FormatMinor` name 0.24, so a writer raises every file it appends
+  to and a reader of 0.23 refuses it; a 0.5 to 0.23 file reads as it
+  stands and no entry hash moves. The generated fixtures, the otel
+  copies and the export goldens carry the new header.
+- **Changed: delegated work is counted each entry once across the
+  sessions counted (RFC 0001, link, Cost across sessions, since
+  0.24).** `DelegatedWork` leaves out of a child's `Calls` every model
+  call the path holds or a session returned before the child holds, so
+  a child with a base, a fork of its parent's conversation, is counted
+  for what it wrote and not for the prefix it inherited, which was
+  counted once more in every such child. A child with no base is
+  counted as before. The ATIF export's cost follows.
+- **Added: `SubsessionAttemptID`**, the session ID the format
+  recommends for the n-th attempt after the first of a call,
+  `<parent>/<call_id>/<n>`, and `SubsessionID` of the call for the
+  first. The RFC's `link` says each attempt has a subsession link of
+  its own carrying the call's `call_id`; storetest's `SubsessionFork`
+  creates two attempts of one call as sessions with a base and
+  `spawned_by` and verifies their links, in every store.
+
 ## v0.0.44 - 2026-12-07
 
 - **Breaking (format): Format 0.23 (RFC 0001, draft 0.23).** `Format`

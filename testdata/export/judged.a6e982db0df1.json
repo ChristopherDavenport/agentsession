@@ -135,10 +135,10 @@
           "type": "item"
         }
       },
-      "format": "agentsession/0.23",
+      "format": "agentsession/0.24",
       "leaf": "sha256:a6e982db0df1962051a580fd220da3a19791967e8acb60fa49b6a35ff9508ebc",
       "main": true,
-      "visible": "sha256:24f1477b86dfc3510c7fb7518401f866ed56c752228a7ccc70677b9f8c139a32"
+      "visible": "sha256:588fe4115b98649fe9c556201fb48be9521fab96dad0ea44eec2e925987f2d30"
     },
     "links": [
       {
