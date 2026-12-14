@@ -1990,7 +1990,7 @@ they saw.
  "files":{"read":{"path":"sha256:…"},"written":{"path":"sha256:…"}},
  "tools":{"name":"version"},
  "workspace":{"kind":"local|container|remote","ref":"…","host":"…","instance":"…"},
- "place":{"isolation":{…},"network":{…},"files":{…},"secrets":{…},"limits":{…},"ecosystems":{…},"toolchains":{…},"notes":{…}},
+ "place":{"isolation":{…},"network":{…},"files":{…},"secrets":{…},"limits":{…},"ecosystems":[{…}],"toolchains":[{…}],"notes":[{…}]},
  "checkouts":[{"path":"…","repo":"…","vcs":{…},"branch":"…",
                "upstream":{"name":"…","revision":"…"}}]}
 ```
@@ -2023,18 +2023,25 @@ a path in, as agentworkspace RFC 0001 defines it (its "Place statement"
 section, draft 0.5): a JSON object whose members `isolation`, `network`,
 `files`, `secrets`, `limits`, `ecosystems`, `toolchains` and `notes`
 are each optional and each carry a source saying who knows the fact. The
-format carries it opaquely. A reader does not read into it, and a reader that does not
-know a member of it ignores that member, as agentworkspace RFC 0001
-says. A rewriter keeps it as written, as it keeps any member it does
-not define. A writer MUST write `place` as a JSON object or not at all;
-one that is not an object is a member the reader does not know, and is
-preserved as written, in a file of any minor. `place` records what the
-harness knew of the place when the entry was written, and nothing about
-later places: a writer that learns the place changed writes a new `env`
-entry carrying it, as for any member. It is never compared for a
-substitution (below), so a place that differs from the one in force
-does not make an entry a substitution, and a reader that wants to know
-what a place was reads the entry's own `place`.
+format carries it opaquely: it does not check the statement's validity,
+which its consumers do, and a consumer ignores a member it does not
+know, as agentworkspace RFC 0001 says. A rewriter keeps it as written,
+as it keeps any member it does not define, except a redactor, which
+removes it whole (Every redacted entry). A writer MUST write `place` as
+a JSON object or not at all; one that is not an object is a member the
+reader does not know, and is preserved as written, in a file of any
+minor. `place` records what the harness knew of the place when the
+entry was written, and nothing about later places: a writer that learns
+the place changed writes a new `env` entry carrying it, as for any
+member. It is never compared for a substitution (below), so a place
+that differs from the one in force does not make an entry a
+substitution, and a reader that wants to know what a place was reads
+the entry's own `place`.
+
+A recorded `place` is the recorder's word only, a `"source":"made"`
+member included, and a reader MUST NOT relax a program's policy on it.
+agentworkspace RFC 0001 allows a made statement to relax policy only
+when it comes from the party that built the place, read at the time.
 
 An `env` entry applies from its position on the path until the next
 one, and it is a whole snapshot. A member it leaves out is not carried
@@ -2923,6 +2930,11 @@ A redactor:
   its replacements, and checkouts that shared a `repo` still share
   one; a list the redaction left out of form would read as a member
   the reader does not know;
+- since 0.25, MUST remove an `env` entry's `place` whole, typed or held
+  as written, and MUST NOT rewrite a string inside it: its member names
+  and closed values are the format's, and a rewritten one would make the
+  statement invalid. A redacted session carries no `place`, so a store
+  that holds only redacted entries refuses an env entry that holds one;
 - since 0.20, MUST keep as written each member whose value is drawn
   from a closed set this document or the payload profile defines, while
   it holds a value of that set: the value is the format's vocabulary, not
@@ -3884,7 +3896,11 @@ raises every file it appends to, as Versioning says, so every reader of
   with the same `workspace`, is not a substitution. Its members are
   defined by agentworkspace RFC 0001, not by this document, so a reader
   of 0.25 that does not know one of them ignores it, and a rewriter keeps
-  it.
+  it. A redactor removes `place` whole and never rewrites inside it, and
+  a store that holds only redacted entries refuses an env entry that
+  holds one (Every redacted entry). A recorded `place` is the recorder's
+  word only, and a reader MUST NOT relax a program's policy on it (the
+  env section).
 
 ## Changes since 0.23
 

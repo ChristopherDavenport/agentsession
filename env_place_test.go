@@ -10,8 +10,8 @@ import (
 // placeFixture is a place statement as agentworkspace RFC 0001 writes
 // it, compact so that a written copy can be compared byte for byte. It
 // carries a member the format does not define beside the defined ones,
-// inside notes and at the top, in a key order a rewriter would not pick.
-const placeFixture = `{"notes":{"items":[{"source":"declared","text":"x"}],"x:acme":{"k":[1,2.50,"c"]}},"isolation":{"source":"made","runtime":"runc","user":"u"},"x:future":true}`
+// inside a note and at the top, in a key order a rewriter would not pick.
+const placeFixture = `{"notes":[{"source":"declared","text":"x","x:acme":{"k":[1,2.50,"c"]}}],"isolation":{"source":"made","runtime":"runc","user":"u"},"x:future":true}`
 
 // TestEnvPlaceRoundTrip: an env entry's place member is read as a JSON
 // object and written back byte for byte, unknown members inside it
@@ -142,7 +142,7 @@ func TestEnvPlaceNotCompared(t *testing.T) {
 		subs           int
 	}{
 		{"place differs", container(), json.RawMessage(`{"limits":{"cpus":2}}`), json.RawMessage(`{"limits":{"cpus":4}}`), 0},
-		{"place appears", container(), nil, json.RawMessage(`{"notes":{}}`), 0},
+		{"place appears", container(), nil, json.RawMessage(`{"notes":[]}`), 0},
 		{"place goes", container(), json.RawMessage(`{}`), nil, 0},
 		{"workspace moves", &Workspace{Kind: WorkspaceLocal, Host: "laptop"}, json.RawMessage(`{}`), json.RawMessage(`{}`), 1},
 		{"workspace moves and place differs", &Workspace{Kind: WorkspaceLocal, Host: "laptop"}, json.RawMessage(`{}`), json.RawMessage(`{"a":1}`), 1},
