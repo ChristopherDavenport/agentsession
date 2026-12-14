@@ -2,6 +2,7 @@ package agentsession
 
 import (
 	"bufio"
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -176,6 +177,48 @@ func (e *EnvEntry) AddWritten(path, hash string) {
 func (e *EnvEntry) SetWorkspace(kind, ref string) *Workspace {
 	e.Workspace = &Workspace{Kind: kind, Ref: ref}
 	return e.Workspace
+}
+
+// ErrPlaceForm is returned by an append of an env entry whose place is
+// not a JSON object, or is held as written in Unknown rather than as
+// Place. A writer of 0.25 writes the typed member or none. A reader keeps
+// such a member as written, since a file of an earlier minor was free to
+// write it.
+var ErrPlaceForm = errors.New("agentsession: env place is not a place statement object")
+
+// SetPlace records the place statement of the file system CWD is a path
+// in (RFC 0001, env, since 0.25): agentworkspace's place statement, a
+// JSON object that the library carries as written and does not read
+// into. It sits beside [EnvEntry.SetWorkspace]'s workspace and is never
+// compared for a substitution. It returns [ErrPlaceForm], and leaves the
+// entry as it was, when place is not a JSON object; a place held as
+// written in Unknown is replaced.
+func (e *EnvEntry) SetPlace(place json.RawMessage) error {
+	if !isJSONObject(place) {
+		return ErrPlaceForm
+	}
+	e.Place = bytes.Clone(place)
+	delete(e.Unknown, "place")
+	return nil
+}
+
+// isJSONObject reports whether raw is a valid JSON object, the one form
+// a place member takes.
+func isJSONObject(raw json.RawMessage) bool {
+	t := bytes.TrimSpace(raw)
+	return len(t) > 0 && t[0] == '{' && json.Valid(t)
+}
+
+// checkNewPlace applies the writer's rule for an env entry's place: a
+// place held as written, or one that is not a JSON object, is refused.
+func checkNewPlace(e *EnvEntry) error {
+	if _, raw := e.Unknown["place"]; raw {
+		return fmt.Errorf("%w: the member is held as written; SetPlace it", ErrPlaceForm)
+	}
+	if e.Place != nil && !isJSONObject(e.Place) {
+		return fmt.Errorf("%w: set it with SetPlace", ErrPlaceForm)
+	}
+	return nil
 }
 
 // AddTool records the version of a tool available to the session.

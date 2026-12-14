@@ -5,6 +5,22 @@ All user-visible changes to this library. The format follows
 uses [Semantic Versioning](https://semver.org/); before v1.0.0 minor
 versions may break the API.
 
+## Unreleased
+
+- **Breaking (format): Format 0.25 (RFC 0001, draft 0.25).** `Format`
+  and `FormatMinor` name 0.25, so a writer raises every file it appends
+  to and a reader of 0.24 refuses it; a 0.5 to 0.24 file reads as it
+  stands and no entry hash moves. The generated fixtures, the otel
+  copies and the export goldens carry the new header.
+- **Added: `place` on an env entry (RFC 0001, env, since 0.25).**
+  `EnvEntry.Place` holds the place statement of the file system `cwd`
+  is a path in, beside `workspace`, as agentworkspace RFC 0001 defines
+  it: a JSON object carried as written and not read into.
+  `EnvEntry.SetPlace` sets it and refuses a value that is not a JSON
+  object (`ErrPlaceForm`), which an append also refuses for a place held
+  as written. It is never compared for a substitution: `SameWorkspace`
+  and `Substitutions` read `workspace` alone.
+
 ## v0.0.45 - 2026-12-10
 
 - **Breaking (format): Format 0.24 (RFC 0001, draft 0.24).** `Format`

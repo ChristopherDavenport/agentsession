@@ -4,7 +4,7 @@
   "trajectory_id": "sha256:bd5f755c8e481935c3427c7c6493412856a2888c25a3e911819d03865022156b",
   "agent": {
     "name": "agentsession",
-    "version": "agentsession/0.24",
+    "version": "agentsession/0.25",
     "model_name": "gpt-5"
   },
   "steps": [
@@ -129,10 +129,10 @@
           "type": "config"
         }
       },
-      "format": "agentsession/0.24",
+      "format": "agentsession/0.25",
       "leaf": "sha256:bd5f755c8e481935c3427c7c6493412856a2888c25a3e911819d03865022156b",
       "main": true,
-      "visible": "sha256:095fcb3fe9ba2e4313d4c433cce01d437f8d2a2cee96340bc4449ca35a954fbb"
+      "visible": "sha256:c940008936f1b5df08a7a546072b03a5e955e2ca9701e52a83bcee1cc697d470"
     },
     "openresponses": {
       "payload": "openresponses/2026-04-24"

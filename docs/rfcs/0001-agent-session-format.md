@@ -1,6 +1,6 @@
 # RFC 0001: Agent Session Format
 
-Status: draft 0.24
+Status: draft 0.25
 Author: Christopher Davenport
 Discussion: to be opened against this repository, then proposed to the
 Open Responses community as a companion specification.
@@ -1990,6 +1990,7 @@ they saw.
  "files":{"read":{"path":"sha256:…"},"written":{"path":"sha256:…"}},
  "tools":{"name":"version"},
  "workspace":{"kind":"local|container|remote","ref":"…","host":"…","instance":"…"},
+ "place":{"isolation":{…},"network":{…},"files":{…},"secrets":{…},"limits":{…},"ecosystems":{…},"toolchains":{…},"notes":{…}},
  "checkouts":[{"path":"…","repo":"…","vcs":{…},"branch":"…",
                "upstream":{"name":"…","revision":"…"}}]}
 ```
@@ -2015,6 +2016,25 @@ from another goes in a member of `workspace` this document does not
 define, and not beside it in the entry: the substitution rule below
 compares `workspace` alone, every member of it. The envelope section
 says a rewriter preserves such members.
+
+Since 0.25, an `env` entry MAY carry `place`, beside `workspace` and not
+inside it. Its value is the place statement of the file system `cwd` is
+a path in, as agentworkspace RFC 0001 defines it (its "Place statement"
+section, draft 0.5): a JSON object whose members `isolation`, `network`,
+`files`, `secrets`, `limits`, `ecosystems`, `toolchains` and `notes`
+are each optional and each carry a source saying who knows the fact. The
+format carries it opaquely. A reader does not read into it, and a reader that does not
+know a member of it ignores that member, as agentworkspace RFC 0001
+says. A rewriter keeps it as written, as it keeps any member it does
+not define. A writer MUST write `place` as a JSON object or not at all;
+one that is not an object is a member the reader does not know, and is
+preserved as written, in a file of any minor. `place` records what the
+harness knew of the place when the entry was written, and nothing about
+later places: a writer that learns the place changed writes a new `env`
+entry carrying it, as for any member. It is never compared for a
+substitution (below), so a place that differs from the one in force
+does not make an entry a substitution, and a reader that wants to know
+what a place was reads the entry's own `place`.
 
 An `env` entry applies from its position on the path until the next
 one, and it is a whole snapshot. A member it leaves out is not carried
@@ -2165,7 +2185,8 @@ document does not define included, and an absent one equals only
 another absent one, an empty `kind` or `ref` being absent. A change to
 any member other than `workspace` in the same workspace, those this
 document does not define included, is not a substitution: a new `cwd`,
-`vcs` revision, file list, tree identity or list of checkouts is not. Recording the
+`vcs` revision, file list, tree identity, list of checkouts or `place`
+is not. Recording the
 substitution is the point, so a writer writes the entry and nothing
 refuses it. A reader that holds the environment fixed, such as a strict
 replay or an evaluation comparing runs, treats the path from that entry
@@ -3624,13 +3645,13 @@ The 0.x series is exempt from that rule until the first release. A 0.x
 minor MAY change the envelope, the header or the context algorithm, and
 a reader of 0.x supports the minors it names rather than every minor of
 the major. The guarantee that a reader of a major reads every minor of
-it begins at 1.0. A reader of 0.24 reads a 0.5 to 0.23 file
-as it stands, since 0.6 to 0.24 add optional members, elements and
-relations, 0.15 a record entry type and 0.16 a file beside a sidecar blob and an `omit` member, 0.17 an `item` member and defined `source` values, 0.18 a second form of that member, 0.19 a link member and a second form of `subsession`, 0.20 a redaction rule alone, 0.21 record members on a `queued` entry and a `compaction`, a defined trigger `kind` and a wider copy of `trust`, 0.22 an `env` member, 0.23 a defined trigger `kind` and its member, 0.24 a rule for reporting cost alone, 0.10, 0.11 and 0.14 relax a rule or two each, and the hashes do not change, save for the few rules each minor's changes below say read
+it begins at 1.0. A reader of 0.25 reads a 0.5 to 0.24 file
+as it stands, since 0.6 to 0.25 add optional members, elements and
+relations, 0.15 a record entry type and 0.16 a file beside a sidecar blob and an `omit` member, 0.17 an `item` member and defined `source` values, 0.18 a second form of that member, 0.19 a link member and a second form of `subsession`, 0.20 a redaction rule alone, 0.21 record members on a `queued` entry and a `compaction`, a defined trigger `kind` and a wider copy of `trust`, 0.22 an `env` member, 0.23 a defined trigger `kind` and its member, 0.24 a rule for reporting cost alone, 0.25 an `env` member, 0.10, 0.11 and 0.14 relax a rule or two each, and the hashes do not change, save for the few rules each minor's changes below say read
 an earlier file differently; a member a later minor defines that an earlier file holds
 in another form, which it was free to while the name was undefined, is
 a member the reader does not know, and is preserved as one. A reader
-of 0.24 MUST read a 0.x file earlier than 0.5 by migrating it in memory: walk the entries in file order, rewrite
+of 0.25 MUST read a 0.x file earlier than 0.5 by migrating it in memory: walk the entries in file order, rewrite
 each `ts` to the one form the envelope table requires, converting a non-UTC
 offset to UTC with the instant unchanged and, as a writer does,
 truncating a fraction to nine digits and writing a second `60` as `59`,
@@ -3848,6 +3869,22 @@ This RFC takes pi's tree and lifecycle model, Codex's choice of the wire
 item as payload, ATIF's discipline about copied context and
 versioning, and adds the entries that none of them record: runs,
 dispatches and decisions, environment, outcome and cross-session links.
+
+## Changes since 0.24
+
+An optional member of an `env` entry, and nothing else. A 0.24 file is a
+0.25 file that holds none of it, and no hash changes. A writer of 0.25
+raises every file it appends to, as Versioning says, so every reader of
+0.24 refuses those files until it is upgraded.
+
+- An `env` entry MAY carry `place`, the place statement beside its
+  `workspace`, as the env section says. It is carried opaquely, and it
+  is never compared for a substitution: the substitution rule compares
+  `workspace` alone, so a `place` that differs from the one in force,
+  with the same `workspace`, is not a substitution. Its members are
+  defined by agentworkspace RFC 0001, not by this document, so a reader
+  of 0.25 that does not know one of them ignores it, and a rewriter keeps
+  it.
 
 ## Changes since 0.23
 
