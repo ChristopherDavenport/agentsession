@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
@@ -144,6 +145,9 @@ func describeEntry(e agentsession.Entry, full bool) string {
 				}
 			}
 			parts = append(parts, w)
+		}
+		if v.Place != nil {
+			parts = append(parts, describePlace(v.Place))
 		}
 		switch n := len(v.Checkouts); {
 		case v.Checkouts == nil:
@@ -350,6 +354,21 @@ func partTypes(c openresponses.Contents) string {
 		types[i] = p.ContentType()
 	}
 	return "[" + strings.Join(types, ", ") + "]"
+}
+
+// describePlace renders an env entry's place statement by the names of
+// its top-level members, sorted. The statement is the format's opaque
+// object, so the listing says which members it carries and not what
+// they hold; a statement with no members says so.
+func describePlace(place json.RawMessage) string {
+	var members map[string]json.RawMessage
+	if err := json.Unmarshal(place, &members); err != nil {
+		return "place " + describeText(string(place))
+	}
+	if len(members) == 0 {
+		return "place with no members"
+	}
+	return "place " + collapse(strings.Join(sortedKeys(members), ", "))
 }
 
 // describeText collapses whitespace and bounds the length, quoting

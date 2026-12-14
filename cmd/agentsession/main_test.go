@@ -340,6 +340,8 @@ func TestDescribeEveryEntryType(t *testing.T) {
 		{entry: &agentsession.EnvEntry{CWD: "/p"}, want: "cwd /p"},
 		{entry: &agentsession.EnvEntry{CWD: "/p", Checkouts: []agentsession.Checkout{}}, want: "cwd /p, no checkouts"},
 		{entry: &agentsession.EnvEntry{CWD: "/p", Checkouts: []agentsession.Checkout{{Path: "."}, {Path: "w"}}}, want: "cwd /p, 2 checkouts"},
+		{entry: &agentsession.EnvEntry{CWD: "/p", Place: json.RawMessage(`{"notes":[],"isolation":{"source":"made","runtime":"runc"}}`)}, want: "cwd /p, place isolation, notes"},
+		{entry: &agentsession.EnvEntry{CWD: "/p", Place: json.RawMessage(`{}`)}, want: "cwd /p, place with no members"},
 		{entry: &agentsession.OutcomeEntry{Kind: agentsession.OutcomeEval, Target: "r1", Score: &score}, want: "eval on r1 score 0.5"},
 		{entry: agentsession.NewLinkEntry(agentsession.RelSubsession, "child"), want: "subsession child"},
 		{entry: agentsession.NewJudgedByLink("judge", "sha256:0123456789abcdef"), want: "judged_by judge judging "},
