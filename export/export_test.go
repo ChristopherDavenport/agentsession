@@ -400,6 +400,54 @@ func TestExtensionsMapping(t *testing.T) {
 	}
 }
 
+// TestEnvPlaceExports: an env entry's place statement is exported beside
+// its workspace in the root's environment, as the object it is; an env
+// entry that carries none exports no place.
+func TestEnvPlaceExports(t *testing.T) {
+	ts := time.Date(2026, 9, 17, 12, 0, 0, 0, time.UTC)
+	const place = `{"isolation":{"source":"made","runtime":"runc","user":"1000:1000"},"notes":[{"source":"declared","text":"Module downloads go through the proxy."}]}`
+	for _, tt := range []struct {
+		name  string
+		place json.RawMessage
+	}{
+		{"with a place", json.RawMessage(place)},
+		{"without a place", nil},
+	} {
+		s := agentsession.New(agentsession.Header{ID: "placed", CreatedAt: ts})
+		env := agentsession.NewEnvEntry("/w")
+		env.SetWorkspace(agentsession.WorkspaceContainer, "sha256:ab")
+		if tt.place != nil {
+			if err := env.SetPlace(tt.place); err != nil {
+				t.Fatal(err)
+			}
+		}
+		mustAppend(t, s, env)
+		mustAppend(t, s, &agentsession.ConfigEntry{Model: "gpt-5"})
+		mustAppend(t, s, agentsession.NewItemEntry(openresponses.UserText("hello")))
+		var tr Trajectory
+		for x, err := range Trajectories(s) {
+			if err != nil {
+				t.Fatal(err)
+			}
+			tr = x
+		}
+		doc, err := ToATIF(tr, Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, kept := doc.Extra[ExtraEnvironment].(map[string]any)["place"].(json.RawMessage)
+		if tt.place == nil {
+			if kept || doc.Extra[ExtraEnvironment].(map[string]any)["workspace"] == nil {
+				t.Errorf("%s: environment = %v, want no place beside the workspace", tt.name, doc.Extra[ExtraEnvironment])
+			}
+			continue
+		}
+		if !kept || !bytes.Equal(got, tt.place) {
+			t.Errorf("%s: environment place = %s, want %s", tt.name, got, tt.place)
+		}
+	}
+}
+
 // TestSubsessions builds a parent session whose tool call spawned a
 // child session and checks the child is embedded and referenced from
 // the call's observation.

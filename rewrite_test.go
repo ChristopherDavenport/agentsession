@@ -563,6 +563,41 @@ func TestRewriteStringsPathKeys(t *testing.T) {
 	}
 }
 
+// TestRewriteDropsPlace: a redactor removes an env entry's place member
+// whole, typed or held as written, and never gives a string of it to f;
+// the rest of the entry is rewritten as it is without one.
+func TestRewriteDropsPlace(t *testing.T) {
+	h1 := "sha256:" + strings.Repeat("1", 64)
+	head := `{"type":"env","id":"x","parent":null,` + tsLine + `,"cwd":"/home/SECRET/proj","workspace":{"kind":"local","host":"SECRET-host"},"files":{"read":{"/home/SECRET/z":"` + h1 + `"}}`
+	f := func(s string) string { return strings.ReplaceAll(s, "SECRET", "~") }
+	for _, tt := range []struct{ name, place string }{
+		{"typed", `,"place":{"notes":[{"source":"made","text":"SECRET"}]}`},
+		{"held as written", `,"place":[1,"SECRET"]`},
+	} {
+		got, err := RewriteStrings(entryOf(t, head+tt.place+`}`), f)
+		if err != nil {
+			t.Fatalf("%s: %v", tt.name, err)
+		}
+		env := got.(*EnvEntry)
+		if env.Place != nil {
+			t.Errorf("%s: Place = %s, want none", tt.name, env.Place)
+		}
+		if _, ok := env.Unknown["place"]; ok {
+			t.Errorf("%s: place kept as an unknown member: %s", tt.name, env.Unknown["place"])
+		}
+		if env.CWD != "/home/~/proj" || env.Workspace.Host != "~-host" || env.Files.Read["/home/~/z"] != h1 {
+			t.Errorf("%s: the rest of the entry was not rewritten as before: cwd %s, host %s, files %v", tt.name, env.CWD, env.Workspace.Host, env.Files.Read)
+		}
+		back, err := MarshalEntry(got)
+		if err != nil {
+			t.Fatalf("%s: write: %v", tt.name, err)
+		}
+		if _, ok := members(t, back)["place"]; ok {
+			t.Errorf("%s: written with a place: %s", tt.name, back)
+		}
+	}
+}
+
 // TestRewriteStringsNumberWas: a was holding the digits of a member the
 // payload carries as a string is given to f as those digits, and where f
 // changes them it holds the JSON string of the result, not the value.

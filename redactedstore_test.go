@@ -80,6 +80,36 @@ func TestCheckRedacted(t *testing.T) {
 	}
 }
 
+// TestCheckRedactedRefusesAPlace: a redacted session carries no place, so
+// a store that holds only redacted entries refuses an env entry that
+// holds one, typed or as written, and takes an env entry without one.
+func TestCheckRedactedRefusesAPlace(t *testing.T) {
+	h := Header{ID: "r", Redacted: true}
+	typed := NewEnvEntry("/w")
+	if err := typed.SetPlace(json.RawMessage(`{"limits":{"cpus":2}}`)); err != nil {
+		t.Fatal(err)
+	}
+	held, err := UnmarshalEntry([]byte(`{"type":"env","id":"x","parent":null,"ts":"2026-09-17T16:00:01Z","cwd":"/w","place":[1]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range []Entry{typed, held} {
+		if err := SetRedacted(e, []Span{{From: 1, To: 1}}); err != nil {
+			t.Fatal(err)
+		}
+		if err := CheckRedacted(h, []Entry{e}); !errors.Is(err, ErrNotRedacted) || !strings.Contains(err.Error(), "place") {
+			t.Errorf("an env entry holding a place: %v, want ErrNotRedacted naming the place", err)
+		}
+	}
+	plain := NewEnvEntry("/w")
+	if err := SetRedacted(plain, []Span{{From: 1, To: 1}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckRedacted(h, []Entry{plain}); err != nil {
+		t.Errorf("a redacted env entry without a place: %v", err)
+	}
+}
+
 // lineWithRedacted is an entry line, its id its hash, whose redacted
 // member is written as form.
 func lineWithRedacted(t *testing.T, form string) string {

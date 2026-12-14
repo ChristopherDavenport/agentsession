@@ -2146,6 +2146,9 @@ func envExtra(e *agentsession.EnvEntry) map[string]any {
 	if e.Workspace != nil {
 		env["workspace"] = e.Workspace
 	}
+	if e.Place != nil {
+		env["place"] = e.Place
+	}
 	if e.Checkouts != nil {
 		env["checkouts"] = e.Checkouts
 	}

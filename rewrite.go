@@ -384,7 +384,7 @@ func (r *Rewriter) Rewrite(e Entry) (Entry, error) {
 
 // rewriteCore is Rewrite for a core entry.
 func (r *Rewriter) rewriteCore(e Entry) (Entry, error) {
-	root, err := entryJSON(e)
+	root, err := entryJSON(withoutPlace(e))
 	if err != nil {
 		return nil, err
 	}
@@ -425,6 +425,35 @@ func (r *Rewriter) rewriteCore(e Entry) (Entry, error) {
 		return nil, fmt.Errorf("%w: instructions_part %s", ErrLayersMerged, out["instructions_part"])
 	}
 	return back, nil
+}
+
+// withoutPlace is e as a redacted entry holds it. A redactor removes an
+// env entry's place member whole, typed or held as written: it never
+// rewrites inside a place statement, since the statement's member names
+// and closed values would come out invalid (RFC 0001, Every redacted
+// entry). Any other entry is returned as it is.
+func withoutPlace(e Entry) Entry {
+	env, ok := e.(*EnvEntry)
+	if !ok {
+		return e
+	}
+	_, raw := env.Unknown["place"]
+	if env.Place == nil && !raw {
+		return e
+	}
+	cp := *env
+	cp.Place = nil
+	cp.Unknown = nil
+	for k, v := range env.Unknown {
+		if k == "place" {
+			continue
+		}
+		if cp.Unknown == nil {
+			cp.Unknown = make(map[string]json.RawMessage, len(env.Unknown))
+		}
+		cp.Unknown[k] = v
+	}
+	return &cp
 }
 
 // entryLayers is the instructions_part an item entry or, since 0.21, a
