@@ -2933,8 +2933,12 @@ A redactor:
 - since 0.25, MUST remove an `env` entry's `place` whole, typed or held
   as written, and MUST NOT rewrite a string inside it: its member names
   and closed values are the format's, and a rewritten one would make the
-  statement invalid. A redacted session carries no `place`, so a store
-  that holds only redacted entries refuses an env entry that holds one;
+  statement invalid. The `normalised` records whose `at` is `/place` or
+  under it go with it, since each holds the member it describes. No
+  redacted entry carries `place`, nor such a record: a resumed redacted
+  session can take native entries, which can carry one, so a store that
+  holds only redacted entries refuses an env entry that holds one or
+  such a record;
 - since 0.20, MUST keep as written each member whose value is drawn
   from a closed set this document or the payload profile defines, while
   it holds a value of that set: the value is the format's vocabulary, not
@@ -3896,9 +3900,10 @@ raises every file it appends to, as Versioning says, so every reader of
   with the same `workspace`, is not a substitution. Its members are
   defined by agentworkspace RFC 0001, not by this document, so a reader
   of 0.25 that does not know one of them ignores it, and a rewriter keeps
-  it. A redactor removes `place` whole and never rewrites inside it, and
-  a store that holds only redacted entries refuses an env entry that
-  holds one (Every redacted entry). A recorded `place` is the recorder's
+  it. A redactor removes `place` whole, with the `normalised` records
+  under it, and never rewrites inside it, and a store that holds only
+  redacted entries refuses an env entry that holds one or such a record
+  (Every redacted entry). A recorded `place` is the recorder's
   word only, and a reader MUST NOT relax a program's policy on it (the
   env section).
 

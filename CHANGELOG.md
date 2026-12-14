@@ -20,9 +20,10 @@ versions may break the API.
   object (`ErrPlaceForm`), which an append also refuses for a place held
   as written. It is never compared for a substitution: `SameWorkspace`
   and `Substitutions` read `workspace` alone. The ATIF export carries it
-  beside `workspace`, and a redactor removes it whole: a store that holds
-  only redacted entries refuses an env entry that holds one (RFC 0001,
-  Every redacted entry).
+  beside `workspace`, and a redactor removes it whole, with the
+  `normalised` records under it: a store that holds only redacted entries
+  refuses an env entry that holds one or such a record (RFC 0001, Every
+  redacted entry).
 - **Changed: clearing an env entry's unknown members no longer removes
   `place`.** `place` is a typed member, so a redactor that clears an env
   entry's unknown members to drop what it does not know must clear

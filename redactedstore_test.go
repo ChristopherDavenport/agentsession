@@ -80,9 +80,10 @@ func TestCheckRedacted(t *testing.T) {
 	}
 }
 
-// TestCheckRedactedRefusesAPlace: a redacted session carries no place, so
+// TestCheckRedactedRefusesAPlace: a redacted entry carries no place, so
 // a store that holds only redacted entries refuses an env entry that
-// holds one, typed or as written, and takes an env entry without one.
+// holds one, typed or as written, or a normalised record under one, and
+// takes an env entry without one.
 func TestCheckRedactedRefusesAPlace(t *testing.T) {
 	h := Header{ID: "r", Redacted: true}
 	typed := NewEnvEntry("/w")
@@ -93,7 +94,13 @@ func TestCheckRedactedRefusesAPlace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, e := range []Entry{typed, held} {
+	// A record under the place, with no place member: the place's
+	// original text, which a redactor must not leave behind.
+	recordOnly, err := UnmarshalEntry([]byte(`{"type":"env","id":"x","parent":null,"ts":"2026-09-17T16:00:01Z","cwd":"/w","normalised":[{"at":"/place/notes/0/text","was":"\"cut \\ud83d\""}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range []Entry{typed, held, recordOnly} {
 		if err := SetRedacted(e, []Span{{From: 1, To: 1}}); err != nil {
 			t.Fatal(err)
 		}
