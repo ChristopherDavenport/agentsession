@@ -359,7 +359,9 @@ func partTypes(c openresponses.Contents) string {
 // describePlace renders an env entry's place statement by the names of
 // its top-level members, sorted. The statement is the format's opaque
 // object, so the listing says which members it carries and not what
-// they hold; a statement with no members says so.
+// they hold; a statement with no members says so. The names are quoted
+// and bounded as any text is, since a member name is data the writer
+// chose.
 func describePlace(place json.RawMessage) string {
 	var members map[string]json.RawMessage
 	if err := json.Unmarshal(place, &members); err != nil {
@@ -368,7 +370,7 @@ func describePlace(place json.RawMessage) string {
 	if len(members) == 0 {
 		return "place with no members"
 	}
-	return "place " + collapse(strings.Join(sortedKeys(members), ", "))
+	return "place " + describeText(strings.Join(sortedKeys(members), ", "))
 }
 
 // describeText collapses whitespace and bounds the length, quoting
