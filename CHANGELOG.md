@@ -7,12 +7,12 @@ versions may break the API.
 
 ## Unreleased
 
-- **Breaking (format): Format 0.25 (RFC 0001, draft 0.25).** `Format`
+- **Breaking (format): Format 0.25 (RFC 0001, draft 0.25) (#319).** `Format`
   and `FormatMinor` name 0.25, so a writer raises every file it appends
   to and a reader of 0.24 refuses it; a 0.5 to 0.24 file reads as it
   stands and no entry hash moves. The generated fixtures, the otel
   copies and the export goldens carry the new header.
-- **Added: `place` on an env entry (RFC 0001, env, since 0.25).**
+- **Added: `place` on an env entry (RFC 0001, env, since 0.25) (#319).**
   `EnvEntry.Place` holds the place statement of the file system `cwd`
   is a path in, beside `workspace`, as agentworkspace RFC 0001 defines
   it: a JSON object carried as written and not read into.
@@ -25,7 +25,7 @@ versions may break the API.
   refuses an env entry that holds one or such a record (RFC 0001, Every
   redacted entry).
 - **Changed: clearing an env entry's unknown members no longer removes
-  `place`.** `place` is a typed member, so a redactor that clears an env
+  `place` (#319).** `place` is a typed member, so a redactor that clears an env
   entry's unknown members to drop what it does not know must clear
   `EnvEntry.Place` as well.
 
