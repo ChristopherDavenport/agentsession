@@ -305,8 +305,9 @@ func (s *Session) Append(e Entry) (string, error) {
 // under a minor before 0.13 ([GateEntry]) go into any session: the
 // writer clears it ([ClearRedacted]) or marks it ([SetRedacted]) first.
 // An env entry's checkout at "." carries the entry's vcs
-// ([ErrCheckoutVCS]), and its checkouts member is the typed one or none
-// ([ErrCheckoutsForm]).
+// ([ErrCheckoutVCS]), its checkouts member is the typed one or none
+// ([ErrCheckoutsForm]), and its place member is a JSON object held typed
+// or none ([ErrPlaceForm]).
 func (s *Session) checkNew(e Entry) error {
 	s.mu.RLock()
 	err := s.raiseRefused(Format)

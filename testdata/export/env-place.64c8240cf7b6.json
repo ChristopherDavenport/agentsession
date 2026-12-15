@@ -1,0 +1,453 @@
+{
+  "schema_version": "ATIF-v1.8",
+  "session_id": "01995b2a-0000-7000-8000-0000000000d1",
+  "trajectory_id": "sha256:64c8240cf7b637abff6fa47bfd1e46b9ad72ade18980a020f7f258249511adb3",
+  "agent": {
+    "name": "fixture",
+    "version": "1",
+    "model_name": "gpt-5"
+  },
+  "steps": [
+    {
+      "step_id": 1,
+      "timestamp": "2026-12-13T09:00:03Z",
+      "source": "user",
+      "message": "Run the tests.",
+      "extra": {
+        "agentsession": {
+          "entry_id": "sha256:2cb6a82a4ac9af63a18f053788e446c91c4bb9c29c8b6bcfa35fc087d3a212c2",
+          "visible": "sha256:654804ce02b9ef1962d89e914af9605ce6d96013751d005257115aa1b6a80024"
+        },
+        "config_entries": [
+          "sha256:e1463f11a25f31f0df2090cf13a09ea47bd3c6c3b2fceeb6038250756273f8ab"
+        ],
+        "openresponses": {
+          "item": {
+            "type": "message",
+            "role": "user",
+            "content": [
+              {
+                "type": "input_text",
+                "text": "Run the tests."
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "step_id": 2,
+      "timestamp": "2026-12-13T09:00:05Z",
+      "source": "agent",
+      "model_name": "gpt-5",
+      "message": "Ran them; they pass.",
+      "llm_call_count": 1,
+      "extra": {
+        "agentsession": {
+          "entry_id": "sha256:47d6f9d9dcec3a61ae280502dc8aad8bff9ab9abaf1c0855edea8a31a367156a",
+          "visible": "sha256:2d1b1a948d2b340096637ec64ed9359414eebb152aa854fce3b6b7e23dd83f3a"
+        },
+        "item_entry_ids": [
+          "sha256:37a135452d17639a6566c4ec86c9ec1ed41bf332200f09007d0f377c82da2cae"
+        ],
+        "openresponses": {
+          "items": [
+            {
+              "type": "message",
+              "id": "msg_resp_1",
+              "status": "completed",
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "Ran them; they pass.",
+                  "annotations": []
+                }
+              ]
+            }
+          ],
+          "response": {
+            "entry_id": "sha256:47d6f9d9dcec3a61ae280502dc8aad8bff9ab9abaf1c0855edea8a31a367156a",
+            "model": "gpt-5",
+            "request_hash": "sha256:9828c0a4202e38cec119c969059178ab9302dd9340826b94cb06a18f41ad0fda",
+            "response_id": "resp_1",
+            "status": "completed",
+            "ts": "2026-12-13T09:00:05Z"
+          }
+        }
+      }
+    },
+    {
+      "step_id": 3,
+      "timestamp": "2026-12-13T09:00:07Z",
+      "source": "user",
+      "message": "Check the module cache.",
+      "extra": {
+        "agentsession": {
+          "entry_id": "sha256:d771054f2ab0ecd477a92ad187a5fbf32ad06cd524a26711003fff588882735b",
+          "visible": "sha256:00c3ac32cd711b864e51cb7d89573ee11e3b4c0c5b93d499bec3340fed4ced6f"
+        },
+        "environment": {
+          "cwd": "/work",
+          "entry_id": "sha256:a0a2969f9a9a48e25a2a172ca716f53ea255c9aa171ae815fb9874c8ebd05711",
+          "place": {
+            "isolation": {
+              "reach": "descendants",
+              "runtime": "runsc",
+              "source": "made",
+              "user": "1000:1000"
+            },
+            "limits": {
+              "cpus": 2,
+              "memory_bytes": 4294967296,
+              "pids": 512,
+              "source": "made"
+            },
+            "network": {
+              "mode": "none",
+              "source": "made"
+            }
+          },
+          "workspace": {
+            "kind": "container",
+            "ref": "sha256:7e9b1f0c3a2d4e5f60718293a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3",
+            "instance": "b7c1d2e3f4a5"
+          }
+        },
+        "openresponses": {
+          "item": {
+            "type": "message",
+            "role": "user",
+            "content": [
+              {
+                "type": "input_text",
+                "text": "Check the module cache."
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "step_id": 4,
+      "timestamp": "2026-12-13T09:00:09Z",
+      "source": "agent",
+      "model_name": "gpt-5",
+      "message": "The cache is warm.",
+      "llm_call_count": 1,
+      "extra": {
+        "agentsession": {
+          "entry_id": "sha256:64c8240cf7b637abff6fa47bfd1e46b9ad72ade18980a020f7f258249511adb3",
+          "visible": "sha256:3307cf73484d9061ae316dddee5474a0947d97df6072d3dd344f3c00747a00ea"
+        },
+        "item_entry_ids": [
+          "sha256:5df6ebf97a2a3c8f671b1543535aec6385448a66ca3112659798e33ab0d4d430"
+        ],
+        "openresponses": {
+          "items": [
+            {
+              "type": "message",
+              "id": "msg_resp_2",
+              "status": "completed",
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "The cache is warm.",
+                  "annotations": []
+                }
+              ]
+            }
+          ],
+          "response": {
+            "entry_id": "sha256:64c8240cf7b637abff6fa47bfd1e46b9ad72ade18980a020f7f258249511adb3",
+            "model": "gpt-5",
+            "request_hash": "sha256:dbd2fb2d774c9a1b7790adf63ac5db4ec4b682a7f1375fd0662d5e78fd7a5c8b",
+            "response_id": "resp_2",
+            "status": "completed",
+            "ts": "2026-12-13T09:00:09Z"
+          }
+        }
+      }
+    }
+  ],
+  "notes": "total_steps counts the path's 2 model call(s), each response's attempts, folds, branch summaries and calls recorded with their usage alone, and not its 4 steps.",
+  "final_metrics": {
+    "total_prompt_tokens": 0,
+    "total_completion_tokens": 0,
+    "total_cached_tokens": 0,
+    "total_steps": 2
+  },
+  "extra": {
+    "agentsession": {
+      "cwd": "/work",
+      "entries": {
+        "sha256:2cb6a82a4ac9af63a18f053788e446c91c4bb9c29c8b6bcfa35fc087d3a212c2": {
+          "parent": "sha256:9d6f31e5bf58814dd062d7a2b5dbdc6978701a3777aec652b7e1af2fbb6cfd00",
+          "ts": "2026-12-13T09:00:03Z",
+          "type": "item"
+        },
+        "sha256:37a135452d17639a6566c4ec86c9ec1ed41bf332200f09007d0f377c82da2cae": {
+          "body": {
+            "response": "resp_1"
+          },
+          "parent": "sha256:2cb6a82a4ac9af63a18f053788e446c91c4bb9c29c8b6bcfa35fc087d3a212c2",
+          "ts": "2026-12-13T09:00:04Z",
+          "type": "item"
+        },
+        "sha256:47d6f9d9dcec3a61ae280502dc8aad8bff9ab9abaf1c0855edea8a31a367156a": {
+          "parent": "sha256:37a135452d17639a6566c4ec86c9ec1ed41bf332200f09007d0f377c82da2cae",
+          "ts": "2026-12-13T09:00:05Z",
+          "type": "response"
+        },
+        "sha256:5df6ebf97a2a3c8f671b1543535aec6385448a66ca3112659798e33ab0d4d430": {
+          "body": {
+            "response": "resp_2"
+          },
+          "parent": "sha256:d771054f2ab0ecd477a92ad187a5fbf32ad06cd524a26711003fff588882735b",
+          "ts": "2026-12-13T09:00:08Z",
+          "type": "item"
+        },
+        "sha256:64c8240cf7b637abff6fa47bfd1e46b9ad72ade18980a020f7f258249511adb3": {
+          "parent": "sha256:5df6ebf97a2a3c8f671b1543535aec6385448a66ca3112659798e33ab0d4d430",
+          "ts": "2026-12-13T09:00:09Z",
+          "type": "response"
+        },
+        "sha256:9d6f31e5bf58814dd062d7a2b5dbdc6978701a3777aec652b7e1af2fbb6cfd00": {
+          "body": {
+            "cwd": "/work",
+            "place": {
+              "ecosystems": [
+                {
+                  "after_fetch": "go mod download",
+                  "caches": [
+                    {
+                      "access": "ro",
+                      "path": "/home/dev/go/pkg/mod",
+                      "warm": true
+                    }
+                  ],
+                  "detected": "go.mod",
+                  "env": [
+                    "GOFLAGS",
+                    "GOMODCACHE"
+                  ],
+                  "name": "go",
+                  "source": "declared"
+                }
+              ],
+              "files": {
+                "mounts": [
+                  {
+                    "access": "rw",
+                    "path": "/work",
+                    "role": "project"
+                  },
+                  {
+                    "access": "rw",
+                    "path": "/home/dev/.cache/go-build",
+                    "role": "cache"
+                  },
+                  {
+                    "access": "rw",
+                    "path": "/tmp",
+                    "role": "tmp"
+                  }
+                ],
+                "source": "made"
+              },
+              "isolation": {
+                "reach": "descendants",
+                "runtime": "runsc",
+                "source": "made",
+                "user": "1000:1000"
+              },
+              "limits": {
+                "cpus": 2,
+                "memory_bytes": 4294967296,
+                "pids": 512,
+                "source": "made"
+              },
+              "network": {
+                "hosts": [
+                  "proxy.golang.org",
+                  "registry.npmjs.org"
+                ],
+                "mode": "allow",
+                "source": "made"
+              },
+              "notes": [
+                {
+                  "source": "made",
+                  "text": "Module downloads go through the proxy."
+                }
+              ],
+              "secrets": {
+                "names": [
+                  "NPM_TOKEN"
+                ],
+                "source": "made"
+              },
+              "toolchains": [
+                {
+                  "name": "go",
+                  "source": "observed",
+                  "version": "1.26.12"
+                }
+              ]
+            },
+            "workspace": {
+              "kind": "container",
+              "ref": "sha256:7e9b1f0c3a2d4e5f60718293a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3",
+              "instance": "b7c1d2e3f4a5"
+            }
+          },
+          "parent": "sha256:e1463f11a25f31f0df2090cf13a09ea47bd3c6c3b2fceeb6038250756273f8ab",
+          "ts": "2026-12-13T09:00:02Z",
+          "type": "env"
+        },
+        "sha256:a0a2969f9a9a48e25a2a172ca716f53ea255c9aa171ae815fb9874c8ebd05711": {
+          "body": {
+            "cwd": "/work",
+            "place": {
+              "isolation": {
+                "reach": "descendants",
+                "runtime": "runsc",
+                "source": "made",
+                "user": "1000:1000"
+              },
+              "limits": {
+                "cpus": 2,
+                "memory_bytes": 4294967296,
+                "pids": 512,
+                "source": "made"
+              },
+              "network": {
+                "mode": "none",
+                "source": "made"
+              }
+            },
+            "workspace": {
+              "kind": "container",
+              "ref": "sha256:7e9b1f0c3a2d4e5f60718293a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3",
+              "instance": "b7c1d2e3f4a5"
+            }
+          },
+          "parent": "sha256:47d6f9d9dcec3a61ae280502dc8aad8bff9ab9abaf1c0855edea8a31a367156a",
+          "ts": "2026-12-13T09:00:06Z",
+          "type": "env"
+        },
+        "sha256:d771054f2ab0ecd477a92ad187a5fbf32ad06cd524a26711003fff588882735b": {
+          "parent": "sha256:a0a2969f9a9a48e25a2a172ca716f53ea255c9aa171ae815fb9874c8ebd05711",
+          "ts": "2026-12-13T09:00:07Z",
+          "type": "item"
+        },
+        "sha256:e1463f11a25f31f0df2090cf13a09ea47bd3c6c3b2fceeb6038250756273f8ab": {
+          "body": {
+            "instructions": "Work in the project.",
+            "model": "gpt-5"
+          },
+          "parent": null,
+          "ts": "2026-12-13T09:00:01Z",
+          "type": "config"
+        }
+      },
+      "format": "agentsession/0.25",
+      "leaf": "sha256:64c8240cf7b637abff6fa47bfd1e46b9ad72ade18980a020f7f258249511adb3",
+      "main": true,
+      "visible": "sha256:8dc6426dcba49beefe1739bc02e702537dee379b08c6ea542fcda900f1379be9"
+    },
+    "environment": {
+      "cwd": "/work",
+      "entry_id": "sha256:9d6f31e5bf58814dd062d7a2b5dbdc6978701a3777aec652b7e1af2fbb6cfd00",
+      "place": {
+        "ecosystems": [
+          {
+            "after_fetch": "go mod download",
+            "caches": [
+              {
+                "access": "ro",
+                "path": "/home/dev/go/pkg/mod",
+                "warm": true
+              }
+            ],
+            "detected": "go.mod",
+            "env": [
+              "GOFLAGS",
+              "GOMODCACHE"
+            ],
+            "name": "go",
+            "source": "declared"
+          }
+        ],
+        "files": {
+          "mounts": [
+            {
+              "access": "rw",
+              "path": "/work",
+              "role": "project"
+            },
+            {
+              "access": "rw",
+              "path": "/home/dev/.cache/go-build",
+              "role": "cache"
+            },
+            {
+              "access": "rw",
+              "path": "/tmp",
+              "role": "tmp"
+            }
+          ],
+          "source": "made"
+        },
+        "isolation": {
+          "reach": "descendants",
+          "runtime": "runsc",
+          "source": "made",
+          "user": "1000:1000"
+        },
+        "limits": {
+          "cpus": 2,
+          "memory_bytes": 4294967296,
+          "pids": 512,
+          "source": "made"
+        },
+        "network": {
+          "hosts": [
+            "proxy.golang.org",
+            "registry.npmjs.org"
+          ],
+          "mode": "allow",
+          "source": "made"
+        },
+        "notes": [
+          {
+            "source": "made",
+            "text": "Module downloads go through the proxy."
+          }
+        ],
+        "secrets": {
+          "names": [
+            "NPM_TOKEN"
+          ],
+          "source": "made"
+        },
+        "toolchains": [
+          {
+            "name": "go",
+            "source": "observed",
+            "version": "1.26.12"
+          }
+        ]
+      },
+      "workspace": {
+        "kind": "container",
+        "ref": "sha256:7e9b1f0c3a2d4e5f60718293a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3",
+        "instance": "b7c1d2e3f4a5"
+      }
+    },
+    "openresponses": {
+      "payload": "openresponses/2026-04-24"
+    }
+  }
+}

@@ -76,10 +76,12 @@ func HeadMove(e Entry, holds func(id string) bool) bool {
 
 // CheckRedacted is the refusal a store that holds only redacted entries
 // makes, with [ErrNotRedacted], of a session that would bring it
-// anything not redacted: a header that does not carry redacted, or an
-// entry, the prefix's included, that carries no redacted member. A
-// store calls it on what an import, a push or a fetch delivers, and,
-// with the session's header and the one entry, on an append.
+// anything not redacted: a header that does not carry redacted, an
+// entry, the prefix's included, that carries no redacted member, or an
+// env entry that carries a place or a normalised record of one, which a
+// redacted entry never does. A store calls it on what an import, a push
+// or a fetch delivers, and, with the session's header and the one entry,
+// on an append.
 func CheckRedacted(h Header, entries []Entry) error {
 	return checkRedacted(h, entries, nil)
 }
@@ -119,11 +121,24 @@ func checkRedacted(h Header, entries []Entry, s *Session) error {
 		if HeadMove(e, holds) {
 			continue
 		}
+		if env, ok := e.(*EnvEntry); ok && envHoldsPlace(env) {
+			return fmt.Errorf("%w: entry %s of %s carries a place or a normalised record of one, which a redacted entry does not (RFC 0001, Every redacted entry)", ErrNotRedacted, e.Base().ID, h.ID)
+		}
 		if _, ok := RedactedOf(e); !ok {
 			return fmt.Errorf("%w: entry %s of %s carries no redacted, in a store that holds only redacted entries", ErrNotRedacted, e.Base().ID, h.ID)
 		}
 	}
 	return nil
+}
+
+// envHoldsPlace reports whether an env entry carries a place member,
+// typed or held as written, or a normalised record of one, which holds
+// the member it describes. A redacted entry carries neither: its
+// redactor removes the member whole and the records under it (RFC 0001,
+// Every redacted entry).
+func envHoldsPlace(e *EnvEntry) bool {
+	_, raw := e.Unknown["place"]
+	return e.Place != nil || raw || hasPlaceRecord(e.Normalised)
 }
 
 // CheckHoldsRedacted reads every session st lists and refuses, with

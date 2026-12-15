@@ -384,7 +384,7 @@ func (r *Rewriter) Rewrite(e Entry) (Entry, error) {
 
 // rewriteCore is Rewrite for a core entry.
 func (r *Rewriter) rewriteCore(e Entry) (Entry, error) {
-	root, err := entryJSON(e)
+	root, err := entryJSON(withoutPlace(e))
 	if err != nil {
 		return nil, err
 	}
@@ -425,6 +425,65 @@ func (r *Rewriter) rewriteCore(e Entry) (Entry, error) {
 		return nil, fmt.Errorf("%w: instructions_part %s", ErrLayersMerged, out["instructions_part"])
 	}
 	return back, nil
+}
+
+// withoutPlace is e as a redacted entry holds it. A redactor removes an
+// env entry's place member whole, typed or held as written, and the
+// normalised records that describe it, since a record holds the member
+// it describes: it never rewrites inside a place statement, since the
+// statement's member names and closed values would come out invalid (RFC
+// 0001, Every redacted entry). Any other entry is returned as it is. The
+// entry's own slices are left as they are: a record list is built anew.
+func withoutPlace(e Entry) Entry {
+	env, ok := e.(*EnvEntry)
+	if !ok {
+		return e
+	}
+	_, raw := env.Unknown["place"]
+	if env.Place == nil && !raw && !hasPlaceRecord(env.Normalised) {
+		return e
+	}
+	cp := *env
+	cp.Place = nil
+	cp.Unknown = nil
+	for k, v := range env.Unknown {
+		if k == "place" {
+			continue
+		}
+		if cp.Unknown == nil {
+			cp.Unknown = make(map[string]json.RawMessage, len(env.Unknown))
+		}
+		cp.Unknown[k] = v
+	}
+	cp.Normalised = withoutPlaceRecords(env.Normalised)
+	return &cp
+}
+
+// withoutPlaceRecords is the normalised records of list that do not
+// describe a member of a place, in a new slice; nil stays nil.
+func withoutPlaceRecords(list []Normalisation) []Normalisation {
+	if list == nil {
+		return nil
+	}
+	out := make([]Normalisation, 0, len(list))
+	for _, n := range list {
+		if !isPlaceRecord(n.At) {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// hasPlaceRecord reports whether a normalised record of list describes
+// a member of a place.
+func hasPlaceRecord(list []Normalisation) bool {
+	return slices.ContainsFunc(list, func(n Normalisation) bool { return isPlaceRecord(n.At) })
+}
+
+// isPlaceRecord reports whether at, a normalised record's pointer, names
+// the env entry's place member or a member inside it.
+func isPlaceRecord(at string) bool {
+	return at == "/place" || strings.HasPrefix(at, "/place/")
 }
 
 // entryLayers is the instructions_part an item entry or, since 0.21, a

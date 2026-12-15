@@ -331,6 +331,7 @@ func TestRegenerateFixtures(t *testing.T) {
 	writeFixtures019(t)
 	writeFixtures021(t)
 	writeFixtures022(t)
+	writeFixtures025(t)
 
 	// The 0.14 conformance vectors, appended natively.
 	for name, build := range fixtures014 {
@@ -1979,6 +1980,9 @@ func checkBuilt(t *testing.T, name string) []byte {
 	}
 	if build == nil {
 		build = fixtures022[name]
+	}
+	if build == nil {
+		build = fixtures025[name]
 	}
 	if err := Write(&buf, build(t)); err != nil {
 		t.Fatal(err)

@@ -350,6 +350,9 @@ func checkNewEnv(e *EnvEntry) error {
 	if _, raw := e.Unknown["checkouts"]; raw {
 		return fmt.Errorf("%w: the member is held as written; set Checkouts", ErrCheckoutsForm)
 	}
+	if err := checkNewPlace(e); err != nil {
+		return err
+	}
 	if !e.checkoutVCSAgrees() {
 		return fmt.Errorf("%w: cwd %s: checkout . %s, entry %s", ErrCheckoutVCS, e.CWD, describeVCS(e.Checkout(".").VCS), describeVCS(e.VCS))
 	}

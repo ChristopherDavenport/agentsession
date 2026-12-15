@@ -844,10 +844,10 @@
           "type": "item"
         }
       },
-      "format": "agentsession/0.24",
+      "format": "agentsession/0.25",
       "leaf": "sha256:a68ae1ddc83f38e7fbbbeeb8672f38f977f811c07d5d63674772334043388f10",
       "main": true,
-      "visible": "sha256:b18186accf0abe0b64288297253070344d647e19caa0bf005e62eaf9710512f2"
+      "visible": "sha256:79a7a19bc198a2fa282fb5229c87c100f515ee9ddab6fb0c2062de7cf492cf78"
     },
     "openresponses": {
       "payload": "openresponses/2026-04-24"

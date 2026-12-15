@@ -1512,6 +1512,14 @@ type EnvEntry struct {
 	// an earlier minor was free to write, is kept as written in Unknown
 	// and Checkouts is nil, in a file of any minor.
 	Checkouts []Checkout `json:"-" member:"checkouts"`
+	// Place is the place statement of the file system CWD is a path in,
+	// since 0.25 ([EnvEntry.SetPlace]): agentworkspace's place statement,
+	// a JSON object the library carries as written and never reads into.
+	// It sits beside Workspace, not inside it, and [SameWorkspace] does
+	// not compare it. Nil is no place member. A member that is not a JSON
+	// object, which a file of an earlier minor was free to write, is kept
+	// as written in Unknown and Place is nil.
+	Place json.RawMessage `json:"-" member:"place"`
 }
 
 // EntryType returns "env".
@@ -3071,16 +3079,24 @@ func (e *InfoEntry) decodeMembers(data []byte, all map[string]json.RawMessage) e
 // MarshalJSON emits the entry as one JSON object.
 func (e *EnvEntry) MarshalJSON() ([]byte, error) {
 	type plain EnvEntry
-	if e.Checkouts == nil {
+	if e.Checkouts == nil && e.Place == nil {
 		return marshalEntry(TypeEnv, &e.EntryBase, (*plain)(e))
 	}
-	if _, dup := e.Unknown["checkouts"]; dup {
+	if _, dup := e.Unknown["checkouts"]; dup && e.Checkouts != nil {
 		return nil, errors.New("agentsession: env entry has checkouts both typed and unknown")
 	}
-	return marshalEntry(TypeEnv, &e.EntryBase, struct {
+	if _, dup := e.Unknown["place"]; dup && e.Place != nil {
+		return nil, errors.New("agentsession: env entry has place both typed and unknown")
+	}
+	body := struct {
 		*plain
-		Checkouts []Checkout `json:"checkouts"`
-	}{(*plain)(e), e.Checkouts})
+		Checkouts *[]Checkout     `json:"checkouts,omitempty"`
+		Place     json.RawMessage `json:"place,omitempty"`
+	}{plain: (*plain)(e), Place: e.Place}
+	if e.Checkouts != nil {
+		body.Checkouts = &e.Checkouts
+	}
+	return marshalEntry(TypeEnv, &e.EntryBase, body)
 }
 
 // UnmarshalJSON decodes the entry.
@@ -3102,6 +3118,10 @@ func (e *EnvEntry) decodeMembers(data []byte, all map[string]json.RawMessage) er
 	// as written.
 	e.Checkouts = nil
 	promoteIf(&e.EntryBase, "checkouts", &e.Checkouts, checkoutsForm)
+	// place is taken where 0.25 defines it, a JSON object, in a file of
+	// any minor; anything else is kept as written.
+	e.Place = nil
+	promoteIf(&e.EntryBase, "place", &e.Place, isJSONObject)
 	return nil
 }
 

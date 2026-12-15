@@ -117,7 +117,8 @@ func TestATIFGolden(t *testing.T) {
 	for _, name := range []string{"basic", "compaction", "branch", "extensions", "runs", "interleaved", "instructions", "queued", "resume", "pinned", "converge",
 		"empty-resume", "bad-resume", "handback", "bad-handback", "omit", "omit-absent", "bad-omit", "omit-folded", "bad-handback-folded", "judged", "peer",
 		"refold", "no-response-id", "withdrawn", "late-report", "placeholders",
-		"copied", "copied-answer", "delivered", "returned", "trust", "instruction-layers", "instruction-trust", "instruction-layers-list", "queued-members", "requested-fold", "continued-parts"} {
+		"copied", "copied-answer", "delivered", "returned", "trust", "instruction-layers", "instruction-trust", "instruction-layers-list", "queued-members", "requested-fold", "continued-parts",
+		"env-place"} {
 		t.Run(name, func(t *testing.T) {
 			s := loadFixture(t, name)
 			n := 0
@@ -397,6 +398,54 @@ func TestExtensionsMapping(t *testing.T) {
 	ref := links[0].(map[string]any)["subagent_trajectory_ref"].(atif.SubagentTrajectoryRef)
 	if ref.SessionID != "01995b2a-0000-7000-8000-0000000000aa" || ref.TrajectoryPath != "01995b2a-0000-7000-8000-0000000000aa.json" {
 		t.Errorf("ref = %+v", ref)
+	}
+}
+
+// TestEnvPlaceExports: an env entry's place statement is exported beside
+// its workspace in the root's environment, as the object it is; an env
+// entry that carries none exports no place.
+func TestEnvPlaceExports(t *testing.T) {
+	ts := time.Date(2026, 9, 17, 12, 0, 0, 0, time.UTC)
+	const place = `{"isolation":{"source":"made","runtime":"runc","user":"1000:1000"},"notes":[{"source":"declared","text":"Module downloads go through the proxy."}]}`
+	for _, tt := range []struct {
+		name  string
+		place json.RawMessage
+	}{
+		{"with a place", json.RawMessage(place)},
+		{"without a place", nil},
+	} {
+		s := agentsession.New(agentsession.Header{ID: "placed", CreatedAt: ts})
+		env := agentsession.NewEnvEntry("/w")
+		env.SetWorkspace(agentsession.WorkspaceContainer, "sha256:ab")
+		if tt.place != nil {
+			if err := env.SetPlace(tt.place); err != nil {
+				t.Fatal(err)
+			}
+		}
+		mustAppend(t, s, env)
+		mustAppend(t, s, &agentsession.ConfigEntry{Model: "gpt-5"})
+		mustAppend(t, s, agentsession.NewItemEntry(openresponses.UserText("hello")))
+		var tr Trajectory
+		for x, err := range Trajectories(s) {
+			if err != nil {
+				t.Fatal(err)
+			}
+			tr = x
+		}
+		doc, err := ToATIF(tr, Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, kept := doc.Extra[ExtraEnvironment].(map[string]any)["place"].(json.RawMessage)
+		if tt.place == nil {
+			if kept || doc.Extra[ExtraEnvironment].(map[string]any)["workspace"] == nil {
+				t.Errorf("%s: environment = %v, want no place beside the workspace", tt.name, doc.Extra[ExtraEnvironment])
+			}
+			continue
+		}
+		if !kept || !bytes.Equal(got, tt.place) {
+			t.Errorf("%s: environment place = %s, want %s", tt.name, got, tt.place)
+		}
 	}
 }
 

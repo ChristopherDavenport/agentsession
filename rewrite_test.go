@@ -563,6 +563,132 @@ func TestRewriteStringsPathKeys(t *testing.T) {
 	}
 }
 
+// TestRewriteDropsPlace: a redactor removes an env entry's place member
+// whole, typed or held as written, and never gives a string of it to f;
+// the rest of the entry is rewritten as it is without one.
+func TestRewriteDropsPlace(t *testing.T) {
+	h1 := "sha256:" + strings.Repeat("1", 64)
+	head := `{"type":"env","id":"x","parent":null,` + tsLine + `,"cwd":"/home/SECRET/proj","workspace":{"kind":"local","host":"SECRET-host"},"files":{"read":{"/home/SECRET/z":"` + h1 + `"}}`
+	f := func(s string) string { return strings.ReplaceAll(s, "SECRET", "~") }
+	for _, tt := range []struct{ name, place string }{
+		{"typed", `,"place":{"notes":[{"source":"made","text":"SECRET"}]}`},
+		{"held as written", `,"place":[1,"SECRET"]`},
+	} {
+		got, err := RewriteStrings(entryOf(t, head+tt.place+`}`), f)
+		if err != nil {
+			t.Fatalf("%s: %v", tt.name, err)
+		}
+		env := got.(*EnvEntry)
+		if env.Place != nil {
+			t.Errorf("%s: Place = %s, want none", tt.name, env.Place)
+		}
+		if _, ok := env.Unknown["place"]; ok {
+			t.Errorf("%s: place kept as an unknown member: %s", tt.name, env.Unknown["place"])
+		}
+		if env.CWD != "/home/~/proj" || env.Workspace.Host != "~-host" || env.Files.Read["/home/~/z"] != h1 {
+			t.Errorf("%s: the rest of the entry was not rewritten as before: cwd %s, host %s, files %v", tt.name, env.CWD, env.Workspace.Host, env.Files.Read)
+		}
+		back, err := MarshalEntry(got)
+		if err != nil {
+			t.Fatalf("%s: write: %v", tt.name, err)
+		}
+		if _, ok := members(t, back)["place"]; ok {
+			t.Errorf("%s: written with a place: %s", tt.name, back)
+		}
+	}
+}
+
+// TestRewriteDropsPlaceRecords: a normalised record holds the member it
+// describes, so a redactor removes the records under an env entry's
+// place with the place. The place is appended through the writer, which
+// normalises it and keeps the original text in the records, so the
+// rewritten entry holds neither, and the entry it was rewritten from is
+// as it was. An entry whose only records are under its place loses them
+// too.
+func TestRewriteDropsPlaceRecords(t *testing.T) {
+	s := New(Header{ID: "w"})
+	env := NewEnvEntry("/w")
+	env.SetWorkspace(WorkspaceContainer, "sha256:ab")
+	if err := env.SetPlace(json.RawMessage(`{"notes":[{"source":"declared","text":"cut \ud83d SECRET"}],"limits":{"cpus":9007199254740993}}`)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Append(env); err != nil {
+		t.Fatalf("Append: %v", err)
+	}
+	if len(env.Normalised) != 2 {
+		t.Fatalf("the writer recorded %+v, want the surrogate and the number", env.Normalised)
+	}
+	for _, n := range env.Normalised {
+		if !isPlaceRecord(n.At) {
+			t.Fatalf("the writer recorded %s, which is not under /place", n.At)
+		}
+	}
+	before := canonicalEntry(t, env)
+
+	got, err := RewriteStrings(env, hideSecret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotEnv := got.(*EnvEntry)
+	if gotEnv.Place != nil {
+		t.Errorf("Place = %s, want none", gotEnv.Place)
+	}
+	if len(gotEnv.Normalised) != 0 {
+		t.Errorf("Normalised = %+v, want none under /place", gotEnv.Normalised)
+	}
+	back, err := MarshalEntry(got)
+	if err != nil {
+		t.Fatalf("write: %v", err)
+	}
+	if _, ok := members(t, back)["place"]; ok {
+		t.Errorf("written with a place: %s", back)
+	}
+	for _, leak := range []string{"ud83d", "9007199254740993", "SECRET", "cut"} {
+		if bytes.Contains(back, []byte(leak)) {
+			t.Errorf("%q survives in the redacted entry: %s", leak, back)
+		}
+	}
+	if after := canonicalEntry(t, env); after != before {
+		t.Errorf("the entry it was rewritten from changed:\n%s\n%s", before, after)
+	}
+	if env.Place == nil || len(env.Normalised) != 2 {
+		t.Errorf("the entry it was rewritten from lost its place or records: place %s, records %+v", env.Place, env.Normalised)
+	}
+
+	// No place member, only records under one: the records go.
+	only := entryOf(t, `{"type":"env","id":"x","parent":null,`+tsLine+`,"cwd":"/w","normalised":[{"at":"/place/notes/0/text","was":"\"cut \\ud83d\""}]}`)
+	got, err = RewriteStrings(only, hideSecret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := got.Base().Normalised; len(n) != 0 {
+		t.Errorf("records under a place with no place member kept: %+v", n)
+	}
+	if len(only.Base().Normalised) != 1 {
+		t.Errorf("the entry it was rewritten from lost its record: %+v", only.Base().Normalised)
+	}
+}
+
+// TestIsPlaceRecord: a record describes a place when its pointer is the
+// place member or a member inside it, and not a member whose name only
+// begins with place.
+func TestIsPlaceRecord(t *testing.T) {
+	for at, want := range map[string]bool{
+		"/place":              true,
+		"/place/notes/0/text": true,
+		"/placed":             false,
+		"/places/x":           false,
+		"/place~1x":           false,
+		"/cwd":                false,
+		"/x/place":            false,
+		"":                    false,
+	} {
+		if got := isPlaceRecord(at); got != want {
+			t.Errorf("isPlaceRecord(%q) = %v, want %v", at, got, want)
+		}
+	}
+}
+
 // TestRewriteStringsNumberWas: a was holding the digits of a member the
 // payload carries as a string is given to f as those digits, and where f
 // changes them it holds the JSON string of the result, not the value.
