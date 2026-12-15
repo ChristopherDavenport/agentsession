@@ -5,7 +5,7 @@ All user-visible changes to this library. The format follows
 uses [Semantic Versioning](https://semver.org/); before v1.0.0 minor
 versions may break the API.
 
-## Unreleased
+## v0.0.46 - 2026-12-15
 
 - **Breaking (format): Format 0.25 (RFC 0001, draft 0.25) (#319).** `Format`
   and `FormatMinor` name 0.25, so a writer raises every file it appends
