@@ -711,7 +711,7 @@ func ComputeSource(r *Run) string {
 func (r *Run) Empty() bool {
 	for _, e := range r.Segment {
 		switch e.(type) {
-		case *ItemEntry, *ConfigEntry, *CompactionEntry, *BranchSummaryEntry, *ResponseEntry, *DispatchEntry, *DecisionEntry, *ResultEntry:
+		case *ItemEntry, *ConfigEntry, *CompactionEntry, *BranchSummaryEntry, *PresentationEntry, *ResponseEntry, *DispatchEntry, *DecisionEntry, *ResultEntry:
 			return false
 		}
 	}
@@ -911,21 +911,38 @@ func stoppedOnPath(calls []*Call, path, segment []Entry) bool {
 			return false
 		}
 	}
-	return answersACall(segment)
+	return answersACall(segment, calls)
 }
 
 // answersACall reports whether a segment holds a function call output
 // or a decision, which is what a run that answered a call rather than
-// calling the model leaves behind.
-func answersACall(segment []Entry) bool {
+// calling the model leaves behind. A late output (since 0.26) on a
+// call that already had an output is an input and answers nothing; one
+// that is the output of a call in calls answers it.
+func answersACall(segment []Entry, calls []*Call) bool {
 	for _, e := range segment {
 		switch v := e.(type) {
 		case *DecisionEntry:
 			return true
 		case *ItemEntry:
-			if _, ok := v.Item.(*openresponses.FunctionCallOutput); ok {
-				return true
+			if _, ok := v.Item.(*openresponses.FunctionCallOutput); !ok {
+				continue
 			}
+			if v.Late != nil && !isCallOutput(calls, v) {
+				continue
+			}
+			return true
+		}
+	}
+	return false
+}
+
+// isCallOutput reports whether e is the output one of the calls holds:
+// the first output the path has for it.
+func isCallOutput(calls []*Call, e *ItemEntry) bool {
+	for _, c := range calls {
+		if c.Output != nil && c.Output.ID == e.ID {
+			return true
 		}
 	}
 	return false
@@ -1097,7 +1114,10 @@ func (s *Session) VerifyRecords(leaf string) error {
 	if err := verifyCalleeRefs(path); err != nil {
 		return err
 	}
-	if err := s.verifyLate(); err != nil {
+	if err := verifyLateCalls(path); err != nil {
+		return err
+	}
+	if err := verifyPresentations(path); err != nil {
 		return err
 	}
 	if err := verifyCopied(s.ID(), path); err != nil {

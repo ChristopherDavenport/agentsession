@@ -430,6 +430,7 @@ func TestMigrationRewritesEveryEntryNamingMember(t *testing.T) {
 // writes them, joined by "/".
 var coreStringMembers = map[string][]string{
 	TypeItem:          {"response", "source/ref", "source/source", "instructions_part/id", "instructions_part/[]/id", "interim/task", "late/task"},
+	TypePresentation:  {"by"},
 	TypeResponse:      {"response_id", "model"},
 	TypeConfig:        {"model", "instructions", "instructions_parts/[]/id", "instructions_parts/[]/text", "instructions_omitted/[]/id", "instructions_omitted/[]/reason", "tools_removed/[]", "omit/outputs/text", "omit/outputs/groups/[]/text", "omit/images/placeholder"},
 	TypeCompaction:    {"instructions", "config/model", "config/instructions", "config/instructions_parts/[]/id", "config/instructions_parts/[]/text", "config/instructions_omitted/[]/id", "config/instructions_omitted/[]/reason", "config/instructions_omitted/[]/of", "config/omit/outputs/text", "config/omit/outputs/groups/[]/text", "config/omit/images/placeholder"},
@@ -618,7 +619,8 @@ var rfcNames = func() map[string][]rfcMember {
 		"items":                omit,
 		"config":               append(append([]rfcMember{}, omit[:1]...), of...),
 		"instructions_omitted": of,
-		"of":                   of,
+		"of":                   append(append([]rfcMember{}, of...), rfcMember{TypePresentation, "of/[]", roleEntry}),
+		"presentation":         {{TypePresentation, "of/[]", roleEntry}},
 		"keep":                 of,  // of beside a positive keep
 		"id":                   nil, // "names it by id", "and no id"
 		"base":                 {{"header", "base", roleEntry}},

@@ -402,10 +402,10 @@ func (h *Header) fill(now time.Time) {
 // the sessions counted ([DelegatedWork]); a 0.23 file is a 0.24 file.
 // 0.25 adds an env entry's place member, the place statement beside its
 // workspace ([EnvEntry.SetPlace]); a 0.24 file is a 0.25 file that holds
-// none. 0.26 adds an item entry's interim and late members ([Interim],
-// [Late]) and a clause of the resume rule: a late output written as a
-// branch is never the leaf ([Session.LateAsBranch]); a 0.25 file is a
-// 0.26 file that holds neither.
+// none. 0.26 adds the context entry type presentation
+// ([PresentationEntry]) and an item entry's interim and late members
+// ([Interim], [Late]); a 0.25 file is a 0.26 file that holds none of
+// them.
 const FormatMinor = 26
 
 // hashedMinor is the first minor whose entry ids are envelope hashes.

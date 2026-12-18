@@ -339,6 +339,10 @@ var bodyMembers = map[string][]special{
 		{path: memberPath("from"), role: roleEntry},
 		{path: memberPath("trust", "reads", "[]"), role: roleFixed, when: func(e Entry) bool { return e.(*BranchSummaryEntry).Trust != nil }},
 	}),
+	TypePresentation: joined(itemMembers("items", "[]"), []special{
+		{path: memberPath("of", "[]"), role: roleEntry, set: true},
+		{path: memberPath("items", "[]", "call_id"), role: roleCallID},
+	}),
 	TypeRun: {
 		{path: memberPath("pending", "[]"), role: roleCallID},
 		closed(memberPath("trigger", "kind"), TriggerHuman, TriggerCallee),

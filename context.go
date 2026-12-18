@@ -1119,7 +1119,10 @@ type Context struct {
 	Entries []Entry
 	// ItemEntries is aligned with Items: ItemEntries[i] is the entry
 	// that contributed Items[i], so an index into the request input
-	// maps back to the entry that produced it. After a compaction the
+	// maps back to the entry that produced it. Since 0.26 an item a
+	// [PresentationEntry] sends is contributed by the presentation, which
+	// repeats as many times as it sent items, and the item entries it
+	// names are in Entries and in no slot here. After a compaction the
 	// compaction entry fills one slot for its summary and one for each
 	// of its pinned items, so it repeats as many times as it
 	// contributed: Items[0] is its summary and the next len(Pinned)
@@ -1141,7 +1144,13 @@ type Context struct {
 	ReplacedItems []ReplacedItem
 	// Trust is the trust of the path the context was built from, folds
 	// included ([PathTrust]): nil when nothing on it carries trust.
+	// Presentation items carry none of their own.
 	Trust *Trust
+	// named holds, for each presentation whose items Items carries, the
+	// item entries it names that the context algorithm selected, which
+	// the omit setting reads: a presentation all of whose entries it
+	// leaves out sends nothing.
+	named map[*PresentationEntry][]*ItemEntry
 }
 
 // ReplacedItem is an item entry a request sends with a placeholder in
@@ -1261,6 +1270,9 @@ func buildContext(path []Entry, omit bool) (Context, error) {
 		}
 	}
 	ctx.Settings = settings
+	if err := ctx.present(path); err != nil {
+		return Context{}, err
+	}
 	if omit && !settings.Omit.IsZero() {
 		ctx.leaveOut(path)
 		ctx.replaceParts(path)
@@ -1294,19 +1306,44 @@ func (c *Context) leaveOut(path []Entry) {
 	if om.Reasoning == OmitOtherModels {
 		models = modelsOfOutput(path)
 	}
+	reasonOf := func(ie *ItemEntry) string {
+		if listed[ie.ID] {
+			return OmitItems
+		}
+		if m, ok := models[ie.ID]; ok && c.Settings.Model != "" && m != c.Settings.Model {
+			return OmitOtherModels
+		}
+		return ""
+	}
 	items := make(openresponses.Items, 0, len(c.Items))
 	entries := make([]Entry, 0, len(c.ItemEntries))
+	gone := map[*PresentationEntry]bool{}
 	for i, e := range c.ItemEntries {
 		if ie, ok := e.(*ItemEntry); ok {
-			reason := ""
-			if listed[ie.ID] {
-				reason = OmitItems
-			} else if m, ok := models[ie.ID]; ok && c.Settings.Model != "" && m != c.Settings.Model {
-				reason = OmitOtherModels
-			}
-			if reason != "" {
+			if reason := reasonOf(ie); reason != "" {
 				c.OmittedItems = append(c.OmittedItems, OmittedItem{Entry: ie, Reason: reason})
 				continue
+			}
+		}
+		if p, ok := e.(*PresentationEntry); ok {
+			// Omit reaches item entries alone: a presentation sends its
+			// items unless every entry it names is left out.
+			if g, seen := gone[p]; seen {
+				if g {
+					continue
+				}
+			} else {
+				var reasons []OmittedItem
+				for _, ie := range c.named[p] {
+					if reason := reasonOf(ie); reason != "" {
+						reasons = append(reasons, OmittedItem{Entry: ie, Reason: reason})
+					}
+				}
+				gone[p] = len(reasons) > 0 && len(reasons) == len(c.named[p])
+				if gone[p] {
+					c.OmittedItems = append(c.OmittedItems, reasons...)
+					continue
+				}
 			}
 		}
 		items = append(items, c.Items[i])
@@ -1828,7 +1865,7 @@ func (s *Session) ContextHash(id string) (string, error) {
 // leaf's compaction would select them.
 func contributes(e Entry) bool {
 	switch e.EntryType() {
-	case TypeItem, TypeConfig, TypeCompaction, TypeBranchSummary:
+	case TypeItem, TypeConfig, TypeCompaction, TypeBranchSummary, TypePresentation:
 		return true
 	}
 	return false
@@ -1890,6 +1927,9 @@ func contextContentHash(e Entry, at, types map[string]string) (string, error) {
 		if raw, ok := body["instructions_parts"]; ok {
 			body["instructions_parts"] = withoutPartTrust(raw)
 		}
+	case TypePresentation:
+		// Which program made it reaches no request (0.26).
+		delete(body, "by")
 	case TypeBranchSummary:
 		delete(body, "from")
 		if e.(*BranchSummaryEntry).Trust != nil {

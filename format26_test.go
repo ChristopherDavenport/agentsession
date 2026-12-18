@@ -6,7 +6,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"testing"
 
@@ -16,8 +15,8 @@ import (
 // fixtures026 are the 0.26 conformance fixtures, each built natively by
 // its function, as for fixtures022.
 var fixtures026 = map[string]func(t *testing.T) *Session{
-	"late-result": lateResultFixture,
-	"late-owed":   lateOwedFixture,
+	"late-result":      lateResultFixture,
+	"late-represented": lateRepresentedFixture,
 }
 
 // writeFixtures026 writes the 0.26 fixtures.
@@ -34,156 +33,140 @@ func writeFixtures026(t *testing.T) {
 	}
 }
 
-// lateFixtureRun builds the fixtures' common start: a call answered by
-// its interim output, a turn that goes on, and the late output as a
-// branch off the interim output.
-func lateFixtureRun(t *testing.T, id string) (s *Session, must func(Entry) string, say func(string, string), late string) {
+// lateRun is a session holding a call answered by an interim output, a
+// turn that goes on, and the call's late output as an input under the
+// callee trigger, as RFC 0001 (item, since 0.26) has it.
+type lateRun struct {
+	s       *Session
+	must    func(Entry) string
+	say     func(responseID, text string)
+	cfg     string
+	user    string
+	call    string
+	interim string
+	late    string // "" until appendLate
+}
+
+// callTurn appends a model call that made fc, with its response entry:
+// the request hash is the context before the call.
+func callTurn(t *testing.T, s *Session, must func(Entry) string, respID string, fc *openresponses.FunctionCall) string {
 	t.Helper()
-	s, must, say = fixtureSession(t, Header{ID: id, CWD: "/work"}, "2026-12-17T09:00:00Z")
-	must(&ConfigEntry{Model: "gpt-5", Instructions: ptr("Work in the project.")})
-	must(NewItemEntry(openresponses.UserText("Start the build and carry on.")))
-	call := &openresponses.FunctionCall{ID: "fc_1", Status: "completed", CallID: "call_build", Name: "build", Arguments: "{}"}
-	call.Extra = nil
-	callEntry := NewItemEntry(call)
-	callEntry.ResponseID = "resp_1"
-	must(callEntry)
+	sent := fixtureHash(t, s)
+	e := NewItemEntry(fc)
+	e.ResponseID = respID
+	id := must(e)
+	must(&ResponseEntry{ResponseID: respID, Model: "gpt-5", Status: openresponses.ResponseStatusCompleted, RequestHash: sent})
+	return id
+}
+
+// newLateRun builds the session up to the interim output and a turn that
+// goes on, with no late output yet.
+func newLateRun(t *testing.T, id string) *lateRun {
+	t.Helper()
+	s, must, say := fixtureSession(t, Header{ID: id, CWD: "/work"}, "2026-12-17T09:00:00Z")
+	r := &lateRun{s: s, must: must, say: say}
+	r.cfg = must(&ConfigEntry{Model: "gpt-5", Instructions: ptr("Work in the project.")})
+	r.user = must(NewItemEntry(openresponses.UserText("Start the build and carry on.")))
+	r.call = callTurn(t, s, must, "resp_1", &openresponses.FunctionCall{ID: "fc_1", Status: "completed", CallID: "call_build", Name: "build", Arguments: "{}"})
 	out := NewItemEntry(openresponses.NewFunctionCallOutput("call_build", "Started as task t1; its result follows."))
 	out.Interim = &Interim{Task: "t1"}
-	interim := must(out)
-	say("resp_1", "The build runs; meanwhile nothing else is open.")
-	l := NewItemEntry(openresponses.NewFunctionCallOutput("call_build", "build ok, 0 errors"))
-	l.Late = &Late{Status: LateCompleted, Task: "t1"}
-	l.Parent = interim
-	late = must(l)
-	return s, must, say, late
+	r.interim = must(out)
+	say("resp_2", "The build runs; nothing else is open.")
+	return r
 }
+
+// lateOutput is the call's late output, an input under the callee
+// trigger.
+func lateOutput() *ItemEntry {
+	e := NewItemEntry(openresponses.NewFunctionCallOutput("call_build", "build ok, 0 errors"))
+	e.Late = &Late{Status: LateCompleted, Task: "t1"}
+	e.Source = NewCalleeTrigger("call_build", "t1")
+	return e
+}
+
+// appendLate appends the late output under the leaf.
+func (r *lateRun) appendLate() { r.late = r.must(lateOutput()) }
+
+// asMessage is the late output as the harness sends it to a provider
+// that takes one output for a call, in the call's turn.
+func asMessage(text string) openresponses.Items {
+	return openresponses.Items{openresponses.UserText(text)}
+}
+
+const lateFrame1 = "[The late result of your call call_build, task t1: build ok, 0 errors.]"
 
 // lateResultFixture builds the session late-result.jsonl holds (RFC
-// 0001, item, since 0.26): the call's interim output on the path, the
-// late output beside it as a branch, and the input that carries the
-// result to the model, a user message under the callee trigger that
-// names the late output in parents, then the turn that answers it.
+// 0001, item and presentation, since 0.26): a call answered in its turn
+// by an interim output, a turn that goes on, the call's late output on
+// the path under the callee trigger, the presentation that says it was
+// sent as a user message, and the response that was sent it, whose
+// request_hash is that of the request with the presentation applied.
 func lateResultFixture(t *testing.T) *Session {
 	t.Helper()
-	s, must, say, late := lateFixtureRun(t, "01995b2a-0000-7000-8000-0000000000f1")
-	in := NewItemEntry(openresponses.UserText("[The late result of your call call_build (build), task t1: build ok, 0 errors.]"))
-	in.Source = NewCalleeTrigger("call_build", "t1")
-	in.Parents = []EntryRef{{Entry: late}}
-	must(in)
-	say("resp_2", "The build passed.")
-	return s
+	r := newLateRun(t, "01995b2a-0000-7000-8000-0000000000f1")
+	r.appendLate()
+	p := NewPresentation([]string{r.late}, asMessage(lateFrame1))
+	p.By = "dax"
+	r.must(p)
+	r.say("resp_3", "The build passed.")
+	return r.s
 }
 
-// lateOwedFixture builds the session late-owed.jsonl holds: the same
-// run cut off after the late output, which is the file's last line, so
-// the session resumes at the turn before it and the input is owed.
-func lateOwedFixture(t *testing.T) *Session {
+// lateRepresentedFixture builds late-represented.jsonl: the same, then
+// the session moves to a provider that takes the late result otherwise,
+// a second presentation of the same entry replaces the first from there
+// on, and another response is sent it. The first response still verifies
+// against the first presentation.
+func lateRepresentedFixture(t *testing.T) *Session {
 	t.Helper()
-	s, _, _, _ := lateFixtureRun(t, "01995b2a-0000-7000-8000-0000000000f2")
-	return s
+	r := newLateRun(t, "01995b2a-0000-7000-8000-0000000000f2")
+	r.appendLate()
+	p := NewPresentation([]string{r.late}, asMessage(lateFrame1))
+	p.By = "dax"
+	r.must(p)
+	r.say("resp_3", "The build passed.")
+	again := NewPresentation([]string{r.late}, asMessage("<task_notification task=\"t1\" status=\"completed\">build ok, 0 errors</task_notification>"))
+	again.By = "claude-cli"
+	r.must(again)
+	r.must(NewItemEntry(openresponses.UserText("Now run the tests.")))
+	r.say("resp_4", "Running them.")
+	return r.s
 }
 
-// TestLateFixtures reads the 0.26 fixtures: the delivered result
-// verifies and owes nothing, the cut-off one resumes before its branch
-// and owes the input.
+// TestLateFixtures reads the 0.26 fixtures: each verifies, every
+// response's request_hash holds with the presentation in force before
+// it, and the late output is on the path, an input.
 func TestLateFixtures(t *testing.T) {
-	for _, name := range []string{"late-result", "late-owed"} {
+	for _, name := range []string{"late-result", "late-represented"} {
 		checkBuilt(t, name)
 		s := loadFixture(t, name)
 		if err := s.VerifyRecords(s.Leaf()); err != nil {
 			t.Errorf("%s: VerifyRecords: %v", name, err)
 		}
-		if err := s.Verify(s.Leaf()); err != nil {
-			t.Errorf("%s: Verify: %v", name, err)
+		n := 0
+		for _, e := range s.Entries() {
+			if _, ok := e.(*ResponseEntry); ok {
+				n++
+				if err := s.Verify(e.Base().ID); err != nil {
+					t.Errorf("%s: Verify %s: %v", name, e.Base().ID, err)
+				}
+			}
 		}
-		owed, err := s.LateOwed(s.Leaf())
-		if err != nil {
-			t.Fatal(err)
+		if n < 3 {
+			t.Errorf("%s: %d responses", name, n)
 		}
-		if want := name == "late-owed"; (len(owed) == 1) != want || len(owed) > 1 {
-			t.Errorf("%s: %d late outputs owed", name, len(owed))
-		}
-		if last := s.Entries()[len(s.Entries())-1].Base().ID; name == "late-owed" && s.Leaf() == last {
-			t.Errorf("%s: resumes at the branch", name)
+		in := PresentationsInForce(s.Path(s.Leaf()))
+		if len(in) != 1 {
+			t.Errorf("%s: %d presentations in force, want 1", name, len(in))
 		}
 	}
-}
-
-// lateRun is a session holding a call answered by an interim output, a
-// turn that goes on, and, written as a branch off the interim output,
-// the call's late output.
-type lateRun struct {
-	s                                   *Session
-	user, call, interim, answer, lateID string
-	mustAppend                          func(Entry) string
-}
-
-// newLateRun builds the session up to the interim output and the
-// assistant's next turn, with no late output yet.
-func newLateRun(t *testing.T) *lateRun {
-	t.Helper()
-	s, must, say := fixtureSession(t, Header{ID: "01995b2a-0000-7000-8000-0000000000e1"}, "2026-12-17T09:00:00Z")
-	r := &lateRun{s: s, mustAppend: must}
-	r.user = must(NewItemEntry(openresponses.UserText("Start the build and go on.")))
-	r.call = must(NewItemEntry(&openresponses.FunctionCall{ID: "fc_1", CallID: "c1", Name: "build", Arguments: "{}"}))
-	out := NewItemEntry(openresponses.NewFunctionCallOutput("c1", "Started as task t1."))
-	out.Interim = &Interim{Task: "t1"}
-	r.interim = must(out)
-	say("resp_1", "Going on while it builds.")
-	r.answer = s.Leaf()
-	return r
-}
-
-// lateOutput is the call's late output, to hang under parent.
-func lateOutput(parent string) *ItemEntry {
-	e := NewItemEntry(openresponses.NewFunctionCallOutput("c1", "built, 0 errors"))
-	e.Late = &Late{Status: LateCompleted, Task: "t1"}
-	e.Parent = parent
-	return e
-}
-
-// lateInput is the input that carries the late output to the model.
-func lateInput(late string) *ItemEntry {
-	e := NewItemEntry(openresponses.UserText("[The result of your call c1, task t1: built, 0 errors.]"))
-	e.Source = NewCalleeTrigger("c1", "t1")
-	if late != "" {
-		e.Parents = []EntryRef{{Entry: late}}
-	}
-	return e
-}
-
-// appendLate appends the late output as a branch off the interim output.
-func (r *lateRun) appendLate(t *testing.T) {
-	t.Helper()
-	res, err := r.s.Commit(lateOutput(r.interim))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if res.Outcome != Branched {
-		t.Fatalf("outcome = %v, want Branched", res.Outcome)
-	}
-	r.lateID = res.ID
-}
-
-// reread writes the session and reads it back.
-func reread(t *testing.T, s *Session) *Session {
-	t.Helper()
-	var buf bytes.Buffer
-	if err := Write(&buf, s); err != nil {
-		t.Fatal(err)
-	}
-	back, err := Read(&buf)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return back
 }
 
 // TestInterimAndLateMembers: both members round-trip with a stable id,
 // read back typed, and one in a form the format does not define, or on
 // an item that is no output, is kept as written and not typed.
 func TestInterimAndLateMembers(t *testing.T) {
-	e := lateOutput("")
+	e := lateOutput()
 	e.Interim = &Interim{}
 	e.ID, e.Parent = "x", ""
 	e.Timestamp = fixedTime
@@ -214,7 +197,7 @@ func TestInterimAndLateMembers(t *testing.T) {
 	}
 	// A member of one form with a task the entry does not hash apart is
 	// a different line: the members are hashed.
-	plain := lateOutput("")
+	plain := lateOutput()
 	plain.Late = nil
 	plain.Timestamp, plain.ID = fixedTime, "x"
 	other, err := MarshalEntry(plain)
@@ -275,31 +258,8 @@ func TestRead025By026(t *testing.T) {
 	if s.DeclaredFormat() != "agentsession/0.25" || s.Header().Format != Format || Format != "agentsession/0.26" {
 		t.Errorf("declared %s, header %s, writes %s", s.DeclaredFormat(), s.Header().Format, Format)
 	}
-	if _, err := s.Append(lateOutput("")); err != nil {
+	if _, err := s.Append(lateOutput()); err != nil {
 		t.Fatal(err)
-	}
-}
-
-// TestLateAsBranch: only a late output whose call has an output before
-// it on its own path is a branch.
-func TestLateAsBranch(t *testing.T) {
-	r := newLateRun(t)
-	r.appendLate(t)
-	if !r.s.LateAsBranch(r.lateID) {
-		t.Error("the late output off the interim output is not a branch")
-	}
-	for name, id := range map[string]string{"interim": r.interim, "call": r.call, "unknown id": "nope"} {
-		if r.s.LateAsBranch(id) {
-			t.Errorf("%s reports as a branch", name)
-		}
-	}
-	// A late output for a call with no output is the call's answer.
-	s, must, _ := fixtureSession(t, Header{ID: "01995b2a-0000-7000-8000-0000000000e2"}, "2026-12-17T09:00:00Z")
-	must(NewItemEntry(openresponses.UserText("go")))
-	must(NewItemEntry(&openresponses.FunctionCall{ID: "fc_1", CallID: "c1", Name: "build", Arguments: "{}"}))
-	id := must(lateOutput(""))
-	if s.LateAsBranch(id) {
-		t.Error("a late output answering its call reports as a branch")
 	}
 }
 
@@ -308,11 +268,11 @@ func TestLateAsBranch(t *testing.T) {
 func TestLateAnswersAnOpenCall(t *testing.T) {
 	s, must, _ := fixtureSession(t, Header{ID: "01995b2a-0000-7000-8000-0000000000e3"}, "2026-12-17T09:00:00Z")
 	must(NewItemEntry(openresponses.UserText("go")))
-	must(NewItemEntry(&openresponses.FunctionCall{ID: "fc_1", CallID: "c1", Name: "build", Arguments: "{}"}))
+	must(NewItemEntry(&openresponses.FunctionCall{ID: "fc_1", CallID: "call_build", Name: "build", Arguments: "{}"}))
 	if p, err := s.PendingCalls(s.Leaf()); err != nil || len(p) != 1 {
 		t.Fatalf("pending before = %d, %v", len(p), err)
 	}
-	res, err := s.Commit(lateOutput(""))
+	res, err := s.Commit(lateOutput())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -326,260 +286,527 @@ func TestLateAnswersAnOpenCall(t *testing.T) {
 	if back.Leaf() != res.ID {
 		t.Errorf("resumes at %s, want the late output %s", back.Leaf(), res.ID)
 	}
-	if owed, err := back.LateOwed(back.Leaf()); err != nil || len(owed) != 0 {
-		t.Errorf("owed = %d, %v; an answering late output is no branch", len(owed), err)
-	}
 	if err := back.VerifyRecords(back.Leaf()); err != nil {
 		t.Errorf("VerifyRecords: %v", err)
 	}
 }
 
-// TestLateBranchLeaf: a late output written as a branch never moves the
-// leaf, in the session that wrote it and in the one read from its file,
-// whether it is the last line, with a leaf label in force or not.
-func TestLateBranchLeaf(t *testing.T) {
-	r := newLateRun(t)
-	r.appendLate(t)
-	if r.s.Leaf() != r.answer {
-		t.Errorf("leaf after the branch = %s, want %s", r.s.Leaf(), r.answer)
+// reread writes the session and reads it back.
+func reread(t *testing.T, s *Session) *Session {
+	t.Helper()
+	var buf bytes.Buffer
+	if err := Write(&buf, s); err != nil {
+		t.Fatal(err)
 	}
-	if es := r.s.Entries(); es[len(es)-1].Base().ID != r.lateID {
-		t.Fatal("the late output is not the last line")
-	}
-	back := reread(t, r.s)
-	if back.Leaf() != r.answer {
-		t.Errorf("a file ending with the branch resumes at %s, want %s", back.Leaf(), r.answer)
-	}
-	// The next append continues the path, not the branch.
-	id, err := back.Append(lateInput(r.lateID))
+	back, err := Read(&buf)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if back.Leaf() != id {
-		t.Errorf("leaf = %s, want %s", back.Leaf(), id)
-	}
+	return back
+}
 
-	// A leaf label in force: the mark names the entry before the
-	// interim output's successors; entries under it after the mark are
-	// candidates, the branch is passed over.
-	m := newLateRun(t)
-	label := NewLabelEntry(m.answer, LeafLabel)
-	label.Parent = m.answer
-	m.mustAppend(label)
-	m.appendLate(t)
-	if m.s.Leaf() != m.answer {
-		t.Errorf("live leaf with a label = %s, want %s", m.s.Leaf(), m.answer)
+// texts returns the text of each message in items and the type of any
+// other item, in order.
+func texts(items openresponses.Items) []string {
+	var out []string
+	for _, it := range items {
+		switch v := it.(type) {
+		case *openresponses.Message:
+			var b strings.Builder
+			for _, c := range v.Content {
+				switch p := c.(type) {
+				case *openresponses.InputText:
+					b.WriteString(p.Text)
+				case *openresponses.OutputText:
+					b.WriteString(p.Text)
+				}
+			}
+			out = append(out, b.String())
+		case *openresponses.FunctionCallOutput:
+			out = append(out, "output:"+v.Output.Text)
+		case *openresponses.FunctionCall:
+			out = append(out, "call:"+v.CallID)
+		default:
+			out = append(out, "?")
+		}
 	}
-	if got := reread(t, m.s).Leaf(); got != m.answer {
-		t.Errorf("label in force and the branch last: resumes at %s, want %s", got, m.answer)
-	}
-	// A label cannot rest the leaf on a branch late output.
-	if m.s.mayRestOn(m.lateID) {
-		t.Error("the leaf may rest on a late output written as a branch")
-	}
-	// Extend, as a follower of a store applies it, takes the same rule.
-	var buf bytes.Buffer
-	if err := Write(&buf, r.s); err != nil {
+	return out
+}
+
+func requestTexts(t *testing.T, s *Session, id string) []string {
+	t.Helper()
+	ctx, err := s.ContextAt(id)
+	if err != nil {
 		t.Fatal(err)
 	}
-	es := r.s.Entries()
-	head := New(r.s.Header())
-	for _, e := range es {
-		if _, err := head.Extend(e); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if head.Leaf() != r.answer {
-		t.Errorf("Extend leaf = %s, want %s", head.Leaf(), r.answer)
-	}
-	if need := r.s.LeafMarkNeeded(); need != nil {
-		t.Errorf("a branch late output needs a leaf mark: %+v", need)
-	}
+	return texts(ctx.Items)
 }
 
-// TestLateRefusals: nothing is appended under a late output written as
-// a branch, interim and late are refused on an item that is no output,
-// and a late status is one of three.
-func TestLateRefusals(t *testing.T) {
-	r := newLateRun(t)
-	r.appendLate(t)
-	child := NewItemEntry(openresponses.UserText("under the branch"))
-	child.Parent = r.lateID
-	if _, err := r.s.Append(child); !errors.Is(err, ErrLateHasChild) {
-		t.Errorf("a child of the branch: %v, want ErrLateHasChild", err)
+// TestPresentationEntry: the entry round-trips with a stable hash, an
+// absent items member withdraws and an empty one sends nothing, the two
+// hash apart, and a malformed entry fails as a branch_summary's does.
+func TestPresentationEntry(t *testing.T) {
+	line := func(members string) string {
+		return `{"type":"presentation","id":"x","parent":null,"ts":"2026-12-17T10:00:00Z",` + members + `}`
 	}
-	// An answering late output may have a child.
-	s, must, _ := fixtureSession(t, Header{ID: "01995b2a-0000-7000-8000-0000000000e4"}, "2026-12-17T09:00:00Z")
-	must(NewItemEntry(&openresponses.FunctionCall{ID: "fc_1", CallID: "c1", Name: "build", Arguments: "{}"}))
-	must(lateOutput(""))
-	must(NewItemEntry(openresponses.UserText("go on")))
-	if err := s.VerifyRecords(s.Leaf()); err != nil {
-		t.Errorf("a child of an answering late output: %v", err)
-	}
-
-	for name, e := range map[string]*ItemEntry{
-		"late on a message":    {Item: openresponses.UserText("x"), Late: &Late{Status: LateFailed}},
-		"interim on a message": {Item: openresponses.UserText("x"), Interim: &Interim{}},
-		"late, odd status":     {Item: openresponses.NewFunctionCallOutput("c9", "x"), Late: &Late{Status: "done"}},
-		"late, no status":      {Item: openresponses.NewFunctionCallOutput("c9", "x"), Late: &Late{}},
-	} {
-		if _, err := r.s.Append(e); !errors.Is(err, ErrBadLate) {
-			t.Errorf("%s: Append = %v, want ErrBadLate", name, err)
-		}
-		if _, err := MarshalEntry(e); !errors.Is(err, ErrBadLate) {
-			t.Errorf("%s: MarshalEntry = %v, want ErrBadLate", name, err)
-		}
-	}
-	for _, st := range []string{LateCompleted, LateFailed, LateCancelled} {
-		e := lateOutput(r.interim)
-		e.Late.Status = st
-		if _, err := r.s.Append(e); err != nil {
-			t.Errorf("status %s: %v", st, err)
-		}
-	}
-}
-
-// TestLateChecker: VerifyRecords reports a late output naming no call
-// before it, a branch with a child, and an input naming a late output
-// of another call than its callee trigger's.
-func TestLateChecker(t *testing.T) {
-	line := func(body, parent string) string {
-		l := `{` + body + `,"parent":` + parent + `,"ts":"2026-12-17T10:00:00Z"}`
-		id, _, err := EntryHashes([]byte(l))
-		if err != nil {
-			t.Fatal(err)
-		}
-		return `{"id":"` + id + `",` + l[1:]
-	}
-	idOf := func(l string) string {
-		var m struct{ ID string }
-		if err := json.Unmarshal([]byte(l), &m); err != nil {
-			t.Fatal(err)
-		}
-		return `"` + m.ID + `"`
-	}
-	head := `{"type":"session","format":"agentsession/0.26","id":"s","created_at":"2026-12-17T09:00:00Z","payload":"openresponses/2026-04-24"}`
-	call := line(`"type":"item","item":{"type":"function_call","id":"fc","call_id":"c1","name":"b","arguments":"{}"}`, "null")
-	out := line(`"type":"item","item":{"type":"function_call_output","call_id":"c1","output":"started"},"interim":{"task":"t1"}`, idOf(call))
-	lateBody := func(c string) string {
-		return `"type":"item","item":{"type":"function_call_output","call_id":"` + c + `","output":"done"},"late":{"status":"completed","task":"t1"}`
-	}
-	input := func(late, ref string) string {
-		return `"type":"item","item":{"type":"message","role":"user","content":[{"type":"input_text","text":"[done]"}]},"source":{"kind":"callee","ref":"` + ref + `"},"parents":[{"entry":` + late + `}]`
-	}
-	good := line(lateBody("c1"), idOf(out))
-	call2 := line(`"type":"item","item":{"type":"function_call","id":"fc2","call_id":"c2","name":"b","arguments":"{}"}`, idOf(out))
-	out2 := line(`"type":"item","item":{"type":"function_call_output","call_id":"c2","output":"started"},"interim":{}`, idOf(call2))
-	late2 := line(lateBody("c2"), idOf(out2))
+	ids := map[string]string{}
 	for name, tt := range map[string]struct {
-		lines []string
-		want  error
+		members   string
+		withdraws bool
+		n         int
 	}{
-		"branch, merged":                     {[]string{call, out, good, line(input(idOf(good), "c1"), idOf(out))}, nil},
-		"late names no call":                 {[]string{call, out, line(lateBody("c9"), idOf(out))}, ErrBadLateCall},
-		"late before its call":               {[]string{line(lateBody("c1"), "null"), call}, ErrBadLateCall},
-		"branch with a child":                {[]string{call, out, good, line(`"type":"item","item":{"type":"message","role":"user","content":[{"type":"input_text","text":"x"}]}`, idOf(good))}, ErrLateHasChild},
-		"parents name another call's late":   {[]string{call, out, call2, out2, late2, line(input(idOf(late2), "c1"), idOf(out2))}, ErrBadLateParents},
-		"parents name it, no callee trigger": {[]string{call, out, good, line(`"type":"item","item":{"type":"message","role":"user","content":[{"type":"input_text","text":"x"}]},"parents":[{"entry":`+idOf(good)+`}]`, idOf(out))}, ErrBadLateParents},
+		"items":     {`"of":["a","b"],"items":[{"type":"message","role":"user","content":[{"type":"input_text","text":"hi"}]}],"by":"dax"`, false, 1},
+		"empty":     {`"of":["a"],"items":[]`, false, 0},
+		"withdrawn": {`"of":["a"]`, true, 0},
 	} {
-		in := head + "\n" + strings.Join(tt.lines, "\n") + "\n"
-		s, err := Read(strings.NewReader(in))
+		raw := line(tt.members)
+		e, err := UnmarshalEntry([]byte(raw))
 		if err != nil {
-			t.Fatalf("%s: Read: %v", name, err)
+			t.Fatalf("%s: %v", name, err)
 		}
-		if err := s.VerifyRecords(s.Leaf()); !errors.Is(err, tt.want) {
-			t.Errorf("%s: VerifyRecords = %v, want %v", name, err, tt.want)
+		p := e.(*PresentationEntry)
+		if p.Withdraws() != tt.withdraws || len(p.Items) != tt.n || (p.Items == nil) != tt.withdraws {
+			t.Errorf("%s: withdraws %v, %d items, nil %v", name, p.Withdraws(), len(p.Items), p.Items == nil)
+		}
+		back, err := MarshalEntry(e)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if !sameJSON(t, back, []byte(raw)) {
+			t.Errorf("%s: rewrite = %s, want %s", name, back, raw)
+		}
+		if strings.Contains(string(back), `"items"`) == tt.withdraws {
+			t.Errorf("%s: items member in %s", name, back)
+		}
+		id, _, err := EntryHashes(back)
+		if err != nil {
+			t.Fatal(err)
+		}
+		again, _ := MarshalEntry(e)
+		if id2, _, _ := EntryHashes(again); id2 != id {
+			t.Errorf("%s: hash not stable", name)
+		}
+		ids[name] = id
+	}
+	if ids["items"] == ids["empty"] || ids["empty"] == ids["withdrawn"] || ids["items"] == ids["withdrawn"] {
+		t.Errorf("absent, empty and present items hash alike: %v", ids)
+	}
+	// An unknown member is kept.
+	e, err := UnmarshalEntry([]byte(line(`"of":["a"],"x:note":{"k":1}`)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if back, _ := MarshalEntry(e); !strings.Contains(string(back), `"x:note":{"k":1}`) {
+		t.Errorf("unknown member lost: %s", back)
+	}
+	// Malformed: of missing or null, items not a list or holding no
+	// item, by not a string.
+	for name, members := range map[string]string{
+		"of missing":   `"items":[]`,
+		"of null":      `"of":null`,
+		"of not list":  `"of":"a"`,
+		"of not ids":   `"of":[1]`,
+		"items object": `"of":["a"],"items":{}`,
+		"items junk":   `"of":["a"],"items":[3]`,
+		"by number":    `"of":["a"],"by":3`,
+	} {
+		if _, err := UnmarshalEntry([]byte(line(members))); err == nil {
+			t.Errorf("%s: read", name)
+		}
+	}
+	// Read as written, never appended: an empty or repeating of.
+	for name, members := range map[string]string{"of empty": `"of":[]`, "of twice": `"of":["a","a"]`} {
+		e, err := UnmarshalEntry([]byte(line(members)))
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if _, err := New(Header{}).Append(e); !errors.Is(err, ErrBadPresentation) {
+			t.Errorf("%s: Append = %v", name, err)
 		}
 	}
 }
 
-// TestLateOwed: a late output written as a branch is owed its input
-// until an item on the path names it in parents; LateOf finds it from
-// the input.
-func TestLateOwed(t *testing.T) {
-	r := newLateRun(t)
-	if owed, _ := r.s.LateOwed(r.s.Leaf()); len(owed) != 0 {
-		t.Errorf("owed before any late output: %d", len(owed))
-	}
-	r.appendLate(t)
-	for _, s := range []*Session{r.s, reread(t, r.s)} {
-		owed, err := s.LateOwed(s.Leaf())
-		if err != nil || len(owed) != 1 || owed[0].ID != r.lateID {
-			t.Fatalf("owed = %v, %v; want the late output %s", owed, err, r.lateID)
+// TestPresentationChecks: an append refuses a presentation naming no
+// entry, one twice, a record entry, an entry not yet written, and the
+// verifier reports the same for a file that holds one.
+func TestPresentationChecks(t *testing.T) {
+	r := newLateRun(t, "01995b2a-0000-7000-8000-0000000000e5")
+	r.appendLate()
+	for name, of := range map[string][]string{
+		"none":         nil,
+		"twice":        {r.late, r.late},
+		"a config":     {r.cfg},
+		"unknown":      {"sha256:nope"},
+		"one good one": {r.late, r.cfg},
+	} {
+		if _, err := r.s.Append(NewPresentation(of, asMessage("x"))); !errors.Is(err, ErrBadPresentation) {
+			t.Errorf("%s: Append = %v, want ErrBadPresentation", name, err)
 		}
-		if owed[0].Late == nil || owed[0].Late.Status != LateCompleted {
-			t.Errorf("owed entry %+v", owed[0])
-		}
 	}
-	if _, err := r.s.LateOwed("nope"); !errors.Is(err, ErrNoEntry) {
-		t.Errorf("unknown leaf: %v", err)
-	}
-	in := lateInput(r.lateID)
-	id := r.mustAppend(in)
-	if owed, _ := r.s.LateOwed(r.s.Leaf()); len(owed) != 0 {
-		t.Errorf("owed after the input: %d", len(owed))
-	}
-	// The input is seen from a leaf that is not under it: still owed.
-	if owed, _ := r.s.LateOwed(r.answer); len(owed) != 1 {
-		t.Errorf("owed on the path before the input: %d, want 1", len(owed))
-	}
-	merged, _ := r.s.Entry(id)
-	if got := r.s.LateOf(merged.(*ItemEntry)); got == nil || got.ID != r.lateID {
-		t.Errorf("LateOf = %v, want %s", got, r.lateID)
-	}
-	plain := NewItemEntry(openresponses.UserText("hi"))
-	if r.s.LateOf(plain) != nil || r.s.LateOf(nil) != nil {
-		t.Error("LateOf of an input naming none")
+	// An entry written after it is no entry before it.
+	p := NewPresentation([]string{r.late}, asMessage("x"))
+	pid := r.must(p)
+	later := r.must(NewItemEntry(openresponses.UserText("later")))
+	if _, err := r.s.Append(NewPresentation([]string{later}, nil)); err != nil {
+		t.Errorf("a withdrawal of a later entry: %v", err)
 	}
 	if err := r.s.VerifyRecords(r.s.Leaf()); err != nil {
 		t.Errorf("VerifyRecords: %v", err)
 	}
-	if err := reread(t, r.s).VerifyRecords(r.s.Leaf()); err != nil {
-		t.Errorf("VerifyRecords after a reread: %v", err)
+	_ = pid
+
+	for name, body := range map[string]string{
+		"names nothing":      `"type":"presentation","of":[]`,
+		"names twice":        `"type":"presentation","of":["a","a"]`,
+		"names nothing real": `"type":"presentation","of":["nope"],"items":[]`,
+	} {
+		in, _ := hashedLines(t, Format, `"type":"item","item":{"type":"message","role":"user","content":[{"type":"input_text","text":"x"}]}`, body)
+		s, err := Read(strings.NewReader(in))
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if err := s.VerifyRecords(s.Leaf()); !errors.Is(err, ErrBadPresentation) {
+			t.Errorf("%s: VerifyRecords = %v", name, err)
+		}
+	}
+	// A late output for a call no function call precedes.
+	in, _ := hashedLines(t, Format, `"type":"item","item":{"type":"function_call_output","call_id":"c9","output":"x"},"late":{"status":"completed"}`)
+	s, err := Read(strings.NewReader(in))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.VerifyRecords(s.Leaf()); !errors.Is(err, ErrBadLateCall) {
+		t.Errorf("late naming no call: %v", err)
 	}
 }
 
-// TestLateBranchReachesNoRequest: parents are never walked and a branch
-// late output is on no path a request is built from, so the request is
-// the one the session builds without the branch and without parents.
-func TestLateBranchReachesNoRequest(t *testing.T) {
-	with := newLateRun(t)
-	with.appendLate(t)
-	with.mustAppend(lateInput(with.lateID))
-	without := newLateRun(t)
-	without.mustAppend(lateInput(""))
+// TestPresentationInForce: a presentation holds from its place until
+// the next naming any entry it names, which replaces it whole.
+func TestPresentationInForce(t *testing.T) {
+	s, must, _ := fixtureSession(t, Header{ID: "01995b2a-0000-7000-8000-0000000000e6"}, "2026-12-17T09:00:00Z")
+	msg := func(text string) string { return must(NewItemEntry(openresponses.UserText(text))) }
+	a, b := msg("a"), msg("b")
+	msg("c")
+	p1 := must(NewPresentation([]string{a, b}, asMessage("X")))
+	if got := requestTexts(t, s, s.Leaf()); strings.Join(got, "|") != "X|c" {
+		t.Errorf("both named, sent at the last: %v", got)
+	}
+	p2 := must(NewPresentation([]string{b}, asMessage("Y")))
+	path := s.Path(s.Leaf())
+	in := PresentationsInForce(path)
+	if len(in) != 1 || in[0].ID != p2 {
+		t.Fatalf("in force = %v, want only %s (%s replaced whole)", in, p2, p1)
+	}
+	if PresentationFor(path, a) != nil || PresentationFor(path, b) == nil || PresentationFor(path, b).ID != p2 {
+		t.Error("a is sent as it is again, b is Y's")
+	}
+	if got := requestTexts(t, s, s.Leaf()); strings.Join(got, "|") != "a|Y|c" {
+		t.Errorf("after the replacement: %v", got)
+	}
+	if got, err := s.PresentationFor(s.Leaf(), b); err != nil || got == nil || got.ID != p2 {
+		t.Errorf("Session.PresentationFor = %v, %v", got, err)
+	}
+	if list, err := s.PresentationsInForce(s.Leaf()); err != nil || len(list) != 1 {
+		t.Errorf("Session.PresentationsInForce = %v, %v", list, err)
+	}
+	// An earlier leaf still has the first.
+	if got := requestTexts(t, s, p1); strings.Join(got, "|") != "X|c" {
+		t.Errorf("at the first presentation: %v", got)
+	}
+	// An empty list sends nothing, a withdrawal sends the entries.
+	must(NewPresentation([]string{b}, openresponses.Items{}))
+	if got := requestTexts(t, s, s.Leaf()); strings.Join(got, "|") != "a|c" {
+		t.Errorf("an empty presentation: %v", got)
+	}
+	must(NewPresentationWithdrawn(b))
+	if got := requestTexts(t, s, s.Leaf()); strings.Join(got, "|") != "a|b|c" {
+		t.Errorf("after the withdrawal: %v", got)
+	}
+	if len(PresentationsInForce(s.Path(s.Leaf()))) != 0 {
+		t.Error("a withdrawal leaves one in force")
+	}
+	if _, err := s.PresentationFor("nope", a); !errors.Is(err, ErrNoEntry) {
+		t.Errorf("unknown leaf: %v", err)
+	}
+	// Presentations survive a write and a read.
+	if got := requestTexts(t, reread(t, s), s.Leaf()); strings.Join(got, "|") != "a|b|c" {
+		t.Errorf("after a reread: %v", got)
+	}
+}
 
-	request := func(s *Session) []byte {
-		ctx, err := s.Context()
+// TestLateRequest: with no presentation the request holds the late
+// output itself, a second output of its call; with one, the items it
+// holds, once, at the place of the late output.
+func TestLateRequest(t *testing.T) {
+	r := newLateRun(t, "01995b2a-0000-7000-8000-0000000000e7")
+	r.appendLate()
+	got := requestTexts(t, r.s, r.s.Leaf())
+	want := "Start the build and carry on.|call:call_build|output:Started as task t1; its result follows.|The build runs; nothing else is open.|output:build ok, 0 errors"
+	if strings.Join(got, "|") != want {
+		t.Errorf("without a presentation: %v", got)
+	}
+	r.must(NewPresentation([]string{r.late}, asMessage(lateFrame1)))
+	r.must(NewItemEntry(openresponses.UserText("go on")))
+	got = requestTexts(t, r.s, r.s.Leaf())
+	want = "Start the build and carry on.|call:call_build|output:Started as task t1; its result follows.|The build runs; nothing else is open.|" + lateFrame1 + "|go on"
+	if strings.Join(got, "|") != want {
+		t.Errorf("with the presentation: %v", got)
+	}
+	ctx, _ := r.s.ContextAt(r.s.Leaf())
+	for i, e := range ctx.ItemEntries {
+		if _, ok := e.(*PresentationEntry); ok != (i == 4) {
+			t.Errorf("slot %d is a %T", i, e)
+		}
+	}
+	// The late output is on the path and the presentation is too.
+	var seen int
+	for _, e := range ctx.Entries {
+		if e.Base().ID == r.late || e.EntryType() == TypePresentation {
+			seen++
+		}
+	}
+	if seen != 2 {
+		t.Errorf("%d of the late output and the presentation in Entries", seen)
+	}
+}
+
+// TestPresentationAcrossCompaction: presentations are found along the
+// whole path, a fold before the presented entry changes nothing, one
+// after it drops the presented items with the entry.
+func TestPresentationAcrossCompaction(t *testing.T) {
+	for name, tt := range map[string]struct {
+		keepFrom string // "late", "after" or "before"
+		want     string
+	}{
+		"fold keeps the presented entry": {"late", "SUMMARY|" + lateFrame1 + "|go on"},
+		"fold ends before the entry":     {"before", "SUMMARY|The build runs; nothing else is open.|" + lateFrame1 + "|go on"},
+		"fold folds the presented entry": {"after", "SUMMARY|go on"},
+	} {
+		r := newLateRun(t, "01995b2a-0000-7000-8000-0000000000e8")
+		r.appendLate()
+		r.must(NewPresentation([]string{r.late}, asMessage(lateFrame1)))
+		goOn := r.must(NewItemEntry(openresponses.UserText("go on")))
+		var first string
+		switch tt.keepFrom {
+		case "late":
+			first = r.late
+		case "after":
+			first = goOn
+		case "before":
+			// The turn before the late output.
+			for _, e := range r.s.Entries() {
+				if it, ok := e.(*ItemEntry); ok && it.ResponseID == "resp_2" {
+					first = it.ID
+				}
+			}
+		}
+		r.must(&CompactionEntry{FirstKept: first, Summary: openresponses.UserText("SUMMARY"), Config: Settings{Model: "gpt-5"}})
+		got := requestTexts(t, r.s, r.s.Leaf())
+		if strings.Join(got, "|") != tt.want {
+			t.Errorf("%s: %v, want %s", name, got, tt.want)
+		}
+		if len(PresentationsInForce(r.s.Path(r.s.Leaf()))) != 1 {
+			t.Errorf("%s: the fold ended the presentation", name)
+		}
+	}
+}
+
+// TestPresentationAndOmit: omit reaches item entries alone: a
+// presentation all of whose entries it leaves out sends nothing, and
+// outputs and images placeholders do not reach its items.
+func TestPresentationAndOmit(t *testing.T) {
+	build := func(t *testing.T, omit string) (*lateRun, Context) {
+		r := newLateRun(t, "01995b2a-0000-7000-8000-0000000000e9")
+		r.appendLate()
+		r.must(NewPresentation([]string{r.late}, asMessage(lateFrame1)))
+		var o Omit
+		if err := json.Unmarshal([]byte(strings.ReplaceAll(strings.ReplaceAll(omit, "LATE", r.late), "INTERIM", r.interim)), &o); err != nil {
+			t.Fatal(err)
+		}
+		r.must(&ConfigEntry{Omit: &o})
+		ctx, err := r.s.ContextAt(r.s.Leaf())
 		if err != nil {
 			t.Fatal(err)
 		}
-		req, err := ctx.Request()
+		return r, ctx
+	}
+	r, ctx := build(t, `{"items":["LATE"]}`)
+	for _, s := range texts(ctx.Items) {
+		if s == lateFrame1 {
+			t.Error("a presentation of an omitted entry sends its items")
+		}
+	}
+	if len(ctx.OmittedItems) != 1 || ctx.OmittedItems[0].Entry.ID != r.late || ctx.OmittedItems[0].Reason != OmitItems {
+		t.Errorf("omitted = %+v", ctx.OmittedItems)
+	}
+	// Outputs: the interim output is a placeholder, the presentation
+	// items are not touched, whether or not the late output is listed.
+	_, ctx = build(t, `{"outputs":{"text":"[gone]","items":["INTERIM","LATE"]}}`)
+	got := strings.Join(texts(ctx.Items), "|")
+	if !strings.Contains(got, "output:[gone]") || !strings.Contains(got, lateFrame1) || strings.Contains(got, "output:build ok") {
+		t.Errorf("outputs placeholder: %s", got)
+	}
+	if len(ctx.ReplacedItems) != 1 || ctx.ReplacedItems[0].Entry.ID == r.late {
+		t.Errorf("replaced = %+v", ctx.ReplacedItems)
+	}
+	// Another entry omitted, the presentation stays.
+	_, ctx = build(t, `{"items":["INTERIM"]}`)
+	if got := strings.Join(texts(ctx.Items), "|"); !strings.Contains(got, lateFrame1) {
+		t.Errorf("omit of another entry: %s", got)
+	}
+}
+
+// TestPresentationRequestOfResponse: a response's request is built with
+// the presentations before it on the path, so the one written later
+// changes no earlier request, and both hashes verify.
+func TestPresentationRequestOfResponse(t *testing.T) {
+	s := lateRepresentedFixture(t)
+	var resp []string
+	for _, e := range s.Entries() {
+		if r, ok := e.(*ResponseEntry); ok && (r.ResponseID == "resp_3" || r.ResponseID == "resp_4") {
+			resp = append(resp, r.ID)
+		}
+	}
+	if len(resp) != 2 {
+		t.Fatalf("%d responses", len(resp))
+	}
+	m1 := lateFrame1
+	m2 := "<task_notification task=\"t1\" status=\"completed\">build ok, 0 errors</task_notification>"
+	has := func(id, want, not string) {
+		ctx, err := s.RequestContext(id)
 		if err != nil {
 			t.Fatal(err)
 		}
-		b, err := json.Marshal(req)
-		if err != nil {
-			t.Fatal(err)
+		all := strings.Join(texts(ctx.Items), "|")
+		if !strings.Contains(all, want) || strings.Contains(all, not) {
+			t.Errorf("request of %s = %s, want %q and not %q", id, all, want, not)
 		}
-		return b
-	}
-	a, b := request(with.s), request(without.s)
-	if !bytes.Equal(a, b) {
-		t.Errorf("requests differ\nwith    %s\nwithout %s", a, b)
-	}
-	ctxWith, _ := with.s.Context()
-	for _, e := range ctxWith.Entries {
-		if e.Base().ID == with.lateID {
-			t.Error("the branch late output is in the context")
+		if err := s.Verify(id); err != nil {
+			t.Errorf("Verify %s: %v", id, err)
 		}
 	}
-	if !reflect.DeepEqual(len(with.s.Path(with.s.Leaf())), len(without.s.Path(without.s.Leaf()))) {
-		t.Error("the paths differ in length")
+	has(resp[0], m1, m2)
+	has(resp[1], m2, m1)
+}
+
+// TestPresentationTrust: presentation items carry no trust, and the
+// trust of the path is that of the item entries, a named one included.
+func TestPresentationTrust(t *testing.T) {
+	r := newLateRun(t, "01995b2a-0000-7000-8000-0000000000ea")
+	late := lateOutput()
+	late.Trust = &Trust{Reads: []string{"web"}}
+	r.late = r.must(late)
+	r.must(NewPresentation([]string{r.late}, asMessage(lateFrame1)))
+	ctx, err := r.s.ContextAt(r.s.Leaf())
+	if err != nil {
+		t.Fatal(err)
 	}
-	// The sent form is the context's last item.
-	items := ctxWith.Items
-	if m, ok := items[len(items)-1].(*openresponses.Message); !ok || m.Role != openresponses.RoleUser {
-		t.Errorf("last item = %T, want the user message", items[len(items)-1])
+	if ctx.Trust == nil || len(ctx.Trust.Reads) != 1 || ctx.Trust.Reads[0] != "web" {
+		t.Errorf("trust = %+v, want the named entry's", ctx.Trust)
 	}
+	if t2 := PathTrust(r.s.Path(r.s.Leaf())); t2 == nil || len(t2.Reads) != 1 {
+		t.Errorf("PathTrust = %+v", t2)
+	}
+	// With the late output carrying none, a presentation adds none.
+	r2 := newLateRun(t, "01995b2a-0000-7000-8000-0000000000eb")
+	r2.appendLate()
+	r2.must(NewPresentation([]string{r2.late}, asMessage(lateFrame1)))
+	if ctx, _ := r2.s.ContextAt(r2.s.Leaf()); ctx.Trust != nil {
+		t.Errorf("trust = %+v, want none", ctx.Trust)
+	}
+}
+
+// TestLateIsAnInput: a late output on the path of a call that has an
+// output answers nothing and the call stays answered; one for a call
+// with no output answers it; as an input under a callee trigger it
+// starts a run, as an item or as a queued entry's item.
+func TestLateIsAnInput(t *testing.T) {
+	r := newLateRun(t, "01995b2a-0000-7000-8000-0000000000ec")
+	r.appendLate()
+	pending, err := r.s.PendingCalls(r.s.Leaf())
+	if err != nil || len(pending) != 0 {
+		t.Errorf("pending = %d, %v", len(pending), err)
+	}
+	calls, _ := r.s.Calls(r.s.Leaf())
+	if len(calls) != 1 || calls[0].Output == nil || calls[0].Output.ID != r.interim {
+		t.Errorf("the call's output is not the interim one: %+v", calls)
+	}
+	if err := r.s.VerifyRecords(r.s.Leaf()); err != nil {
+		t.Errorf("VerifyRecords: %v", err)
+	}
+
+	// A run started by the late output, as the item under the trigger.
+	start := NewRunStart("r2", SourceInput, "")
+	start.Trigger = NewCalleeTrigger("call_build", "t1")
+	r.must(start)
+	r.must(lateOutput2("call_build"))
+	r.say("resp_5", "Noted.")
+	r.must(NewRunEnd("r2", ReasonDone, "", nil))
+	if err := r.s.VerifyRecords(r.s.Leaf()); err != nil {
+		t.Errorf("a run started by a late output: %v", err)
+	}
+	runs, _ := r.s.Runs(r.s.Leaf())
+	if got := ComputeSource(runs[len(runs)-1]); got != SourceInput {
+		t.Errorf("source = %s, want input", got)
+	}
+	if got := ComputeReason(runs[len(runs)-1].Path, runs[len(runs)-1].Segment); got != ReasonDone {
+		t.Errorf("reason = %s, want done: a late output answers no call", got)
+	}
+
+	// As a queued entry's item, then the item naming it.
+	q := NewQueued(lateOutput2("call_build").Item, ModeSteer)
+	q.Trigger = NewCalleeTrigger("call_build", "t1")
+	qid := r.must(q)
+	in := lateOutput2("call_build")
+	in.QueuedFrom = qid
+	r.must(in)
+	if pend, _ := r.s.PendingQueued(r.s.Leaf()); len(pend) != 0 {
+		t.Errorf("queued still waiting: %d", len(pend))
+	}
+	if err := r.s.VerifyRecords(r.s.Leaf()); err != nil {
+		t.Errorf("a queued late output: %v", err)
+	}
+
+	// The model's last call is answered by the interim output, and the
+	// run that holds the late output calls no model again: the segment
+	// reads as aborted, not stopped, since the late output answers
+	// nothing.
+	s3, must3, _ := fixtureSession(t, Header{ID: "01995b2a-0000-7000-8000-0000000000ee"}, "2026-12-17T09:00:00Z")
+	must3(&ConfigEntry{Model: "gpt-5"})
+	must3(NewItemEntry(openresponses.UserText("go")))
+	callTurn(t, s3, must3, "resp_1", &openresponses.FunctionCall{ID: "fc_1", CallID: "call_build", Name: "build", Arguments: "{}"})
+	interim := NewItemEntry(openresponses.NewFunctionCallOutput("call_build", "started"))
+	interim.Interim = &Interim{Task: "t1"}
+	must3(interim)
+	st := NewRunStart("r2", SourceInput, "")
+	st.Trigger = NewCalleeTrigger("call_build", "t1")
+	must3(st)
+	must3(lateOutput())
+	must3(NewRunEnd("r2", ReasonAborted, "", nil))
+	if err := s3.VerifyRecords(s3.Leaf()); err != nil {
+		t.Errorf("a run of a late output alone: %v", err)
+	}
+
+	// A call with no output: the late output answers it, and the run
+	// that holds it is the stopped shape.
+	s, must, _ := fixtureSession(t, Header{ID: "01995b2a-0000-7000-8000-0000000000ed"}, "2026-12-17T09:00:00Z")
+	must(&ConfigEntry{Model: "gpt-5"})
+	must(NewItemEntry(openresponses.UserText("go")))
+	callTurn(t, s, must, "resp_1", &openresponses.FunctionCall{ID: "fc_1", CallID: "call_build", Name: "build", Arguments: "{}"})
+	must(NewRunStart("r2", SourceResume, ""))
+	must(lateOutput2("call_build"))
+	if p, _ := s.PendingCalls(s.Leaf()); len(p) != 0 {
+		t.Error("the late output left the call pending")
+	}
+	must(NewRunEnd("r2", ReasonStopped, "", nil))
+	if err := s.VerifyRecords(s.Leaf()); err != nil {
+		t.Errorf("an answering late output: %v", err)
+	}
+}
+
+// lateOutput2 is a late output of the call.
+func lateOutput2(callID string) *ItemEntry {
+	e := lateOutput()
+	e.Item = openresponses.NewFunctionCallOutput(callID, "build ok, 0 errors")
+	return e
 }

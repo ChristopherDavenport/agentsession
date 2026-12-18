@@ -587,11 +587,7 @@ func (s *Session) Extend(e Entry) (Result, error) {
 	s.add(e)
 	s.read.extend(s, len(s.entries)-1)
 	if s.read.marked == "" {
-		// A late output written as a branch is never the leaf: the
-		// leaf stays where the rule had it.
-		if !s.lateBranch(e) {
-			s.leaf = s.notOnLabel(e.Base().ID)
-		}
+		s.leaf = s.notOnLabel(e.Base().ID)
 	} else {
 		s.leaf = s.notOnLabel(unmark(s.read.tip))
 	}
@@ -643,7 +639,7 @@ func (st *readLeaf) mark(s *Session, target string, at int) {
 		b := e.Base()
 		if st.under[b.Parent] {
 			st.under[b.ID] = true
-			if i > at && !s.lateBranch(e) {
+			if i > at {
 				st.tip = b.ID
 			}
 		}
@@ -671,9 +667,7 @@ func (st *readLeaf) extend(s *Session, i int) {
 	}
 	if st.marked != "" && st.under[b.Parent] {
 		st.under[b.ID] = true
-		if !s.lateBranch(e) {
-			st.tip = b.ID
-		}
+		st.tip = b.ID
 	}
 	st.n = i + 1
 }
@@ -723,9 +717,6 @@ func (s *Session) prepareEntry(e Entry) (Result, error) {
 	}
 	if err := s.checkParentRule(b.Parent); err != nil {
 		return Result{}, err
-	}
-	if p, ok := s.byID[b.Parent]; ok && s.lateBranch(p) {
-		return Result{}, fmt.Errorf("%w: parent %s", ErrLateHasChild, b.Parent)
 	}
 	if b.Timestamp.IsZero() && b.tsRaw == "" { // a read entry's zero ts is its ts
 		b.Timestamp = s.now()
@@ -801,6 +792,10 @@ func (s *Session) prepareEntry(e Entry) (Result, error) {
 // call.
 func (s *Session) checkCallRules(e Entry, parent string) error {
 	switch v := e.(type) {
+	case *PresentationEntry:
+		if err := checkPresentationOf(v, s.path(parent)); err != nil {
+			return err
+		}
 	case *LinkEntry:
 		if v.Rel == RelSubsession && v.SpawnID != "" && v.Cancel == "" && s.spawnIDs[v.SpawnID] {
 			return fmt.Errorf("%w: %s", ErrSpawnIDRepeated, v.SpawnID)
@@ -1001,7 +996,7 @@ func (s *Session) outcomeFor(e Entry) Outcome {
 		}
 		return LeafNotMoved
 	}
-	if b.Parent == s.leaf && !s.lateBranch(e) {
+	if b.Parent == s.leaf {
 		return Continued
 	}
 	return Branched
@@ -1149,7 +1144,7 @@ func (s *Session) moveLeafFor(e Entry) {
 		}
 		return
 	}
-	if b.Parent == s.leaf && !s.lateBranch(e) {
+	if b.Parent == s.leaf {
 		s.leaf = b.ID
 	}
 }
@@ -1171,7 +1166,7 @@ func (s *Session) mayRestOn(id string) bool {
 	if l, ok := e.(*LabelEntry); ok && l.Label != nil && *l.Label == LeafLabel {
 		return false
 	}
-	return !s.lateBranch(e)
+	return true
 }
 
 // Repeated returns the IDs Read met a second time in the file, each
@@ -1302,8 +1297,7 @@ func (s *Session) LeafMarkNeeded() *LabelEntry {
 	s.readCaughtUp()
 	resolved := unmark(s.read.tip)
 	if s.read.marked == "" {
-		last, _ := s.newestOther()
-		resolved = last.Base().ID
+		resolved = s.entries[len(s.entries)-1].Base().ID
 	}
 	if s.notOnLabel(resolved) == s.leaf {
 		return nil
@@ -1324,11 +1318,6 @@ func (s *Session) LeafMarkBefore(e Entry) *LabelEntry {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	b := e.Base()
-	if s.lateBranch(e) {
-		// Never the leaf, so a reader's rule passes over it and no
-		// label need keep the head ahead of it.
-		return nil
-	}
 	if b.Parent == s.leaf || s.leaf == "" {
 		// Under the head, or every entry is, the head being the root: a
 		// label ahead would pick e, so none goes ahead of it.
@@ -1425,8 +1414,7 @@ func (s *Session) resolveLeaf() string {
 	}
 	marked, at := s.durableLeafAt()
 	if marked == "" {
-		last, _ := s.newestOther()
-		return s.notOnLabel(last.Base().ID)
+		return s.notOnLabel(s.entries[len(s.entries)-1].Base().ID)
 	}
 	// A parent always precedes its children in the file, so descent is a
 	// single forward pass and needs no walk back up any path.
@@ -1439,7 +1427,7 @@ func (s *Session) resolveLeaf() string {
 		b := e.Base()
 		if under[b.Parent] {
 			under[b.ID] = true
-			if i > at && !s.lateBranch(e) {
+			if i > at {
 				leaf = b.ID
 			}
 		}
@@ -1564,6 +1552,10 @@ func validateEntry(e Entry) error {
 			// previous_response_id. A file carrying one still reads —
 			// this is a rule for writers, and this is the writer.
 			return errors.New("agentsession: an item entry cannot hold an item_reference: it names an item in the provider's store rather than carrying what the model saw")
+		}
+	case *PresentationEntry:
+		if err := checkPresentationForm(v); err != nil {
+			return err
 		}
 	case *CompactionEntry:
 		if v.Summary == nil {
