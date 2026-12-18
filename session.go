@@ -587,7 +587,11 @@ func (s *Session) Extend(e Entry) (Result, error) {
 	s.add(e)
 	s.read.extend(s, len(s.entries)-1)
 	if s.read.marked == "" {
-		s.leaf = s.notOnLabel(e.Base().ID)
+		// A late output written as a branch is never the leaf: the
+		// leaf stays where the rule had it.
+		if !s.lateBranch(e) {
+			s.leaf = s.notOnLabel(e.Base().ID)
+		}
 	} else {
 		s.leaf = s.notOnLabel(unmark(s.read.tip))
 	}
@@ -639,7 +643,7 @@ func (st *readLeaf) mark(s *Session, target string, at int) {
 		b := e.Base()
 		if st.under[b.Parent] {
 			st.under[b.ID] = true
-			if i > at {
+			if i > at && !s.lateBranch(e) {
 				st.tip = b.ID
 			}
 		}
@@ -667,7 +671,9 @@ func (st *readLeaf) extend(s *Session, i int) {
 	}
 	if st.marked != "" && st.under[b.Parent] {
 		st.under[b.ID] = true
-		st.tip = b.ID
+		if !s.lateBranch(e) {
+			st.tip = b.ID
+		}
 	}
 	st.n = i + 1
 }
@@ -717,6 +723,9 @@ func (s *Session) prepareEntry(e Entry) (Result, error) {
 	}
 	if err := s.checkParentRule(b.Parent); err != nil {
 		return Result{}, err
+	}
+	if p, ok := s.byID[b.Parent]; ok && s.lateBranch(p) {
+		return Result{}, fmt.Errorf("%w: parent %s", ErrLateHasChild, b.Parent)
 	}
 	if b.Timestamp.IsZero() && b.tsRaw == "" { // a read entry's zero ts is its ts
 		b.Timestamp = s.now()
@@ -992,7 +1001,7 @@ func (s *Session) outcomeFor(e Entry) Outcome {
 		}
 		return LeafNotMoved
 	}
-	if b.Parent == s.leaf {
+	if b.Parent == s.leaf && !s.lateBranch(e) {
 		return Continued
 	}
 	return Branched
@@ -1140,7 +1149,7 @@ func (s *Session) moveLeafFor(e Entry) {
 		}
 		return
 	}
-	if b.Parent == s.leaf {
+	if b.Parent == s.leaf && !s.lateBranch(e) {
 		s.leaf = b.ID
 	}
 }
@@ -1162,7 +1171,7 @@ func (s *Session) mayRestOn(id string) bool {
 	if l, ok := e.(*LabelEntry); ok && l.Label != nil && *l.Label == LeafLabel {
 		return false
 	}
-	return true
+	return !s.lateBranch(e)
 }
 
 // Repeated returns the IDs Read met a second time in the file, each
@@ -1293,7 +1302,8 @@ func (s *Session) LeafMarkNeeded() *LabelEntry {
 	s.readCaughtUp()
 	resolved := unmark(s.read.tip)
 	if s.read.marked == "" {
-		resolved = s.entries[len(s.entries)-1].Base().ID
+		last, _ := s.newestOther()
+		resolved = last.Base().ID
 	}
 	if s.notOnLabel(resolved) == s.leaf {
 		return nil
@@ -1314,6 +1324,11 @@ func (s *Session) LeafMarkBefore(e Entry) *LabelEntry {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	b := e.Base()
+	if s.lateBranch(e) {
+		// Never the leaf, so a reader's rule passes over it and no
+		// label need keep the head ahead of it.
+		return nil
+	}
 	if b.Parent == s.leaf || s.leaf == "" {
 		// Under the head, or every entry is, the head being the root: a
 		// label ahead would pick e, so none goes ahead of it.
@@ -1410,7 +1425,8 @@ func (s *Session) resolveLeaf() string {
 	}
 	marked, at := s.durableLeafAt()
 	if marked == "" {
-		return s.notOnLabel(s.entries[len(s.entries)-1].Base().ID)
+		last, _ := s.newestOther()
+		return s.notOnLabel(last.Base().ID)
 	}
 	// A parent always precedes its children in the file, so descent is a
 	// single forward pass and needs no walk back up any path.
@@ -1423,7 +1439,7 @@ func (s *Session) resolveLeaf() string {
 		b := e.Base()
 		if under[b.Parent] {
 			under[b.ID] = true
-			if i > at {
+			if i > at && !s.lateBranch(e) {
 				leaf = b.ID
 			}
 		}
@@ -1533,6 +1549,12 @@ func validateEntry(e Entry) error {
 	case *ItemEntry:
 		if v.Item == nil {
 			return errors.New("agentsession: item entry has no item")
+		}
+		if _, isOut := v.Item.(*openresponses.FunctionCallOutput); !isOut && (v.Interim != nil || v.Late != nil) {
+			return fmt.Errorf("%w: interim and late are defined on a function call output's entry alone", ErrBadLate)
+		}
+		if v.Late != nil && !lateStatus(v.Late.Status) {
+			return fmt.Errorf("%w: status %q", ErrBadLate, v.Late.Status)
 		}
 		if _, ok := v.Item.(*openresponses.ItemReference); ok {
 			// The format's ingress rule: an entry carries what the

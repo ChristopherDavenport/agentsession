@@ -488,7 +488,7 @@
           "type": "decision"
         }
       },
-      "format": "agentsession/0.25",
+      "format": "agentsession/0.26",
       "leaf": "sha256:1684f62f14ac206f65c9312666aed8b6533e99701b7e0e67cdb6e9754d073445",
       "main": true,
       "records": [
@@ -496,7 +496,7 @@
         "dispatch",
         "decision"
       ],
-      "visible": "sha256:f2373c236d5bda9e0ea80d983d909b434e4b2d0c648d1dc75f17cf740f73626a"
+      "visible": "sha256:a8730e2d2b85b6c0ab57c093001b686977d36c02c4fb5953a59fddf3e006f0d6"
     },
     "openresponses": {
       "payload": "openresponses/2026-04-24"

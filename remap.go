@@ -274,6 +274,7 @@ var bodyMembers = map[string][]special{
 		{path: memberPath("copied_from", "entry"), role: roleEntry, session: "session", set: true, when: func(e Entry) bool { return e.(*ItemEntry).CopiedFrom != nil }},
 		{path: memberPath("copied_from", "session"), role: roleSession, when: func(e Entry) bool { return e.(*ItemEntry).CopiedFrom != nil }},
 		{path: memberPath("trust", "reads", "[]"), role: roleFixed, when: func(e Entry) bool { return e.(*ItemEntry).Trust != nil }},
+		closed(memberPath("late", "status"), LateCompleted, LateFailed, LateCancelled),
 		{path: memberPath("instructions_part", "source"), role: roleFixed, when: func(e Entry) bool {
 			p := e.(*ItemEntry).InstructionsPart
 			return p != nil && KnownLayer(p.Source)

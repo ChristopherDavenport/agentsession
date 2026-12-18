@@ -158,13 +158,17 @@ func entryVariants(e Entry) []variant {
 			{"output", func(e Entry) {
 				e.(*ItemEntry).Item = openresponses.NewFunctionCallOutput("call_1", "Error: failed")
 				e.(*ItemEntry).InstructionsPart, e.(*ItemEntry).InstructionsLayers = nil, nil
+				e.(*ItemEntry).Late.Status = LateCompleted
 			}},
-			{"message", func(e Entry) { e.(*ItemEntry).Failed, e.(*ItemEntry).InstructionsLayers = false, nil }},
+			{"message", func(e Entry) {
+				it := e.(*ItemEntry)
+				it.Failed, it.InstructionsLayers, it.Interim, it.Late = false, nil, nil, nil
+			}},
 			{"message, layers", func(e Entry) {
 				// A list names each layer once, which the filler's
 				// repeated values would not.
 				it := e.(*ItemEntry)
-				it.Failed, it.InstructionsPart = false, nil
+				it.Failed, it.InstructionsPart, it.Interim, it.Late = false, nil, nil, nil
 				for i := range it.InstructionsLayers {
 					it.InstructionsLayers[i].ID += strconv.Itoa(i)
 				}

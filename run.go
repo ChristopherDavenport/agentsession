@@ -1097,6 +1097,9 @@ func (s *Session) VerifyRecords(leaf string) error {
 	if err := verifyCalleeRefs(path); err != nil {
 		return err
 	}
+	if err := s.verifyLate(); err != nil {
+		return err
+	}
 	if err := verifyCopied(s.ID(), path); err != nil {
 		return err
 	}

@@ -869,6 +869,14 @@ func (b *builder) itemExtra(e *agentsession.ItemEntry) map[string]any {
 		// Several, as written: a list in the message's order (0.18).
 		agentSessionExtra(extra)["instructions_part"] = e.InstructionsLayers
 	}
+	if e.Interim != nil {
+		// An output written in its call's turn, the work going on (0.26).
+		agentSessionExtra(extra)["interim"] = e.Interim
+	}
+	if e.Late != nil {
+		// A call's late output, on the path where it answers the call.
+		agentSessionExtra(extra)["late"] = e.Late
+	}
 	if r := b.replaced[e.ID]; len(r) > 0 {
 		agentSessionExtra(extra)[ExtraReplaced] = r
 	}

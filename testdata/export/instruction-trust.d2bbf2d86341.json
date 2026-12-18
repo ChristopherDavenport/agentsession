@@ -260,7 +260,7 @@
           "type": "item"
         }
       },
-      "format": "agentsession/0.25",
+      "format": "agentsession/0.26",
       "leaf": "sha256:d2bbf2d8634169180190b7350d154a736c767c51d101d63e9d3093ac02f82efb",
       "main": true,
       "trust": {
@@ -269,7 +269,7 @@
           "untrusted"
         ]
       },
-      "visible": "sha256:d03cac80c7815a3ae375be6e62e02e5b7e5bfd5dcaf21c74631cb2c73d3a2eb1"
+      "visible": "sha256:ea016c6e33755255dd718e325e99581e896481cb92c549e68bf5d8ceaf13b09a"
     },
     "openresponses": {
       "payload": "openresponses/2026-04-24"

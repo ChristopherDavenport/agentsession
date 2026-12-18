@@ -305,7 +305,7 @@
           "type": "run"
         }
       },
-      "format": "agentsession/0.25",
+      "format": "agentsession/0.26",
       "leaf": "sha256:e0c9c22f3c34fe633e5826a337a2dd9ad214077739f6dd21b36b07e5765824b4",
       "main": true,
       "parent_session": "01995b2a-0000-7000-8000-000000000030",
@@ -315,7 +315,7 @@
         "decision"
       ],
       "spawned_by": "call_helper",
-      "visible": "sha256:943acc8629dd37df05fd6cd99af7e7fa055c95491e997b770e3a7c299719f00f"
+      "visible": "sha256:89f38833f071ad649f83eaf40216751f973e8309b5f08bad4e52558883da40bf"
     },
     "openresponses": {
       "payload": "openresponses/2026-04-24"
