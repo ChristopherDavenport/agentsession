@@ -143,8 +143,8 @@ RFC 2119.
 - **Call**: one `function_call` item and everything that happens to it:
   a decision about it, its dispatch, its output.
 - **In context**: contributing items or settings to the request the
-  context algorithm builds. `item`, `config`, `compaction` and
-  `branch_summary` are in context; `response` sits beside them as the
+  context algorithm builds. `item`, `config`, `compaction`,
+  `branch_summary` and, since 0.26, `presentation` are in context; `response` sits beside them as the
   envelope of a model call and contributes nothing; a record entry is
   not in context.
 - **`ref`**: wherever it appears, a string in the harness's own terms
@@ -216,10 +216,7 @@ RFC 2119.
   a leaf so found that is itself a `leaf` label resolves to its nearest
   ancestor that is not one. The label marks the branch that is live, not
   the tip it had when marked, so a branch marked and then extended
-  resumes where it was extended to. A late output written as a branch
-  (`item`, `late`), since 0.26, is never the leaf and is passed over by
-  every clause of this rule: a file that ends with one resumes at the
-  newest entry the rule gives among the others. In a store the head is the leaf, and
+  resumes where it was extended to. In a store the head is the leaf, and
   this rule is how a projection carries a head that is not the last
   line.
 - A file whose header names a `base` opens with the prefix: every entry
@@ -414,7 +411,7 @@ verifies without the bodies, which is what lets a store hold or send
 history it does not hold in full, and a body is held once however many
 entries name it, which RFC 0002 builds on. Wherever this document has a
 member name an entry — `parent`, `parents`, `target`, `first_kept`,
-`from`, `queued_from`, `from_link`, `omit`'s `items`, `outputs`' `items`,
+`from`, `queued_from`, `from_link`, a `presentation`'s `of`, `omit`'s `items`, `outputs`' `items`,
 a `groups` element's `items` and `images`' `before` in a `config` and in a compaction's checkpoint, `instructions_omitted`'s `of` beside a positive
 `keep` and no `id`, where alone it is defined, and `copied_from`'s
 entry, naming an entry of the session its session member names — it
@@ -537,7 +534,7 @@ a branch merged back, several workers joined at once.
 ## Core entry types
 
 Context entries: `item`, `response`, `config`, `compaction`,
-`branch_summary`. Record entries: `run`, `dispatch`, `result`, `decision`,
+`branch_summary`, `presentation`. Record entries: `run`, `dispatch`, `result`, `decision`,
 `queued`, `label`, `info`, `env`, `outcome`, `link`, `custom`. A record entry
 contributes nothing to context; the context algorithm below is the
 normative statement.
@@ -664,52 +661,31 @@ One conversation item in the payload profile.
   `function_call_output`, since 0.26: the output was written in the
   call's turn and the call's work goes on after it, as a task's does.
   It is an object; its `task`, when present, is the callee's ID for the
-  work, a string, as the `callee` trigger's `task` is. The output
-  answers the call as any output does and is in context: it is what
-  the model was sent in the result's place, by a harness whose provider
-  takes no output later than the call's turn. A reader that wants the
-  result reads the call's late output, below. A meaning member.
+  work, a string, as the `callee` trigger's `task` is. The output is
+  the call's output in every respect: it answers the call, and it is
+  what the tool returned in that turn. A reader that wants the result
+  of the work reads the call's late output, below. A meaning member.
 - `late` MAY be on an `item` entry whose item is a
   `function_call_output`, since 0.26: the item is the call's **late
   output**, what the callee handed back after the call's turn, as the
   callee gave it and with no framing of the harness's. It is an object:
   `status`, one of `completed`, `failed` and `cancelled`, and `task`,
-  when present, as `interim`'s. A meaning member. The item carries
-  `trust` as the call's output would. Where a writer puts it follows
-  from the call on the path, and from nothing else:
-  - The call has no output on the path, as under a provider that lets
-    a call stay open across turns. The late output is appended under
-    the leaf like any item. It answers the call and is in context, and
-    the record of the result and the record of what was sent are one
-    entry.
-  - The call has an output on the path, its `interim` one. A writer
-    MUST NOT put the late output on the path, where a request would
-    hold two outputs of one call: it appends it as a branch, which
-    does not move the leaf even where its parent is the leaf, its
-    `parent` the entry that
-    carries the call's output, or the base where that entry is on the
-    prefix above the base, and nothing is ever appended under it. It
-    is never the leaf (File), it has no child, and it reaches no
-    request. The input that carries the result to the model, an `item`
-    whose `source` is the call's `callee` trigger, is appended under
-    the leaf and names the late output in `parents`: the branch merged
-    back (Convergence). That input is what was sent, materialised, in
-    whatever frame the harness gave it; the late output is what it was
-    made from.
-  A late output written as a branch that no `item` names in `parents`
-  is a delivery the harness still owes the conversation, as a `queued`
-  entry with no `item` is: a writer that resumes the session appends
-  the input before its next request. A tool that checks a file reports
-  a `late` on an item that is no `function_call_output`, a late output
-  whose `call_id` names no `function_call` before it on its path, one
-  written as a branch that has a child, and an `item` whose `parents`
-  names a late output of a call other than its `callee` trigger's
-  `ref`. The form follows the call and not the provider of the day: a
-  session that moves to another provider between a call and its late
-  output writes the late output as the call's standing on the path
-  says, so the move itself writes nothing for it. What a session
-  writes when it moves to a provider that cannot take what its path
-  already holds is open (Open questions).
+  when present, as `interim`'s. A meaning member. A late output is
+  appended under the leaf as any input is, with the `source` an input
+  carries, the call's `callee` trigger, and it carries `trust` as the
+  call's output would. Its `call_id` names a `function_call` before it
+  on its path. It does not change the state of its call: a call with
+  an output before the late one was answered by that output, and stays
+  so; a call with none, left open across turns, is answered by the
+  late output as by any output. The entry is the record of what the
+  call returned. How it was sent to the model is not the entry's to
+  say: most providers take one output for a call, in the call's turn,
+  so a harness sends a late output after an `interim` one as something
+  else, and records that with a `presentation` naming the entry. A
+  late output with no `presentation` in force was sent as it is. A
+  tool that checks a file reports a `late` or an `interim` on an item
+  that is no `function_call_output`, and a late output whose `call_id`
+  names no `function_call` before it on its path.
 - `copied_from` MAY be on an `item` entry, since 0.15: the item was not
   produced in this session but taken from the conversation of another,
   as when a run is prompted with the conversation of the session that
@@ -1412,6 +1388,71 @@ left. `summary` is an item that enters context. `trust` MAY be on a
 `branch_summary`, since 0.15, as on a `compaction`: the trust of the
 path `from` names, since the summary was made from that branch.
 
+### `presentation`
+
+How entries on the path were sent to the model, where that is not as
+they are. Since 0.26.
+
+```json
+{"type":"presentation","id":"…","parent":"…","ts":"…",
+ "of":["late-output-entry-id"],
+ "items":[{"type":"message","role":"user","content":[…]}],
+ "by":"dax"}
+```
+
+An `item` entry holds what happened: a call, what it returned, what
+arrived. What a harness sends a model can differ from that, because of
+what the provider takes: a late output sent as a message, a call's
+result sent in a frame. A `presentation` records the difference as a
+statement, so the path keeps the item as it was and the request it was
+sent in can still be rebuilt, and so a later statement about the same
+entries, as when the session moves to another provider, replaces the
+earlier one from there on and erases nothing before it.
+
+- `of` is a non-empty list of ids, each an `item` entry before this
+  entry on its path. A writer MUST NOT name an entry twice.
+- `items` is a list of items, sent in place of the items of the
+  entries `of` names: those entries contribute nothing at their own
+  places, and `items` are sent, in order, at the place of the last
+  entry `of` names. An empty list sends nothing for them. A
+  `presentation` without `items` withdraws: the entries are sent as
+  they are from there on.
+- `by` MAY name what made the presentation, a string in the writer's
+  own terms: the harness, or an adapter of a provider.
+- A `presentation` is **in force** from its place on a path to the
+  next `presentation` on that path that names any entry it names,
+  which replaces it whole. A writer that replaces one MUST present or
+  withdraw every entry the replaced one named, in that entry or in
+  others written with it, before the next `response`.
+- It is in context, as `config` is: it contributes no item at its own
+  place and decides what the entries it names contribute. A request
+  is built with the presentations in force at the end of its path
+  (Context building), so the request of a `response` is built with
+  those before that response, and a presentation written later
+  changes no earlier request. A compaction does not end a
+  presentation: one in force before it still decides how an entry
+  kept after `first_kept` is sent.
+- The items of a `presentation` are made from the entries it names
+  and from nothing else that is not the harness's own framing. They
+  carry no trust of their own: the trust of the path is that of its
+  `item` entries, named entries included, whether or not their own
+  items are sent.
+- `omit` reaches the items of `item` entries alone. A `presentation`
+  whose every named entry an `omit` in force leaves out sends
+  nothing; `outputs` and `images` do not reach its `items`.
+- A writer writes a `presentation` before the first request it
+  applies to. An entry appended and not yet presented, as after a
+  process that ended between the two, is presented before the next
+  request, or sent as it is: no request has held it.
+- A tool that checks a file reports a `presentation` whose `of` names
+  an entry that is not an `item` entry before it on its path, or names
+  one twice.
+
+A presentation states what the harness sent. What a provider's
+adapter, or a program that makes the model call on the harness's
+behalf, did to the request after that is not on the path unless it
+says so (Open questions).
+
 ### `run`
 
 Why a run started and how it ended. Two entries per run, paired by
@@ -1988,9 +2029,11 @@ end.
   The trigger is provenance, as `from_link` is: it does not answer the
   call, which its output, written in the call's turn, did or does, and
   a reader building context or the state of a call reads nothing from
-  it. Since 0.26 the input names, in `parents`, the call's late output
-  where the writer wrote one as a branch (`item`, `late`): the result
-  itself, which the input is the sent form of. The input is never the person's words: a writer MUST NOT write
+  it. Since 0.26 a writer records the result itself as the input, the
+  call's late output (`item`, `late`), with this trigger as its
+  `source`, and the form it was sent in as a `presentation` of that
+  entry; a writer of an earlier minor wrote only the sent form, a
+  message, under the trigger. The input is never the person's words: a writer MUST NOT write
   `callee` on an input a person sent, and a reader reads a `user`
   message carrying it as composed, by the list above. A writer MUST
   NOT write `callee` without `ref`. A tool that checks a file reports
@@ -2651,6 +2694,12 @@ list as follows.
    reaches, as their placeholders, among the items of `item` entries
    that remain, as the section on items left out defines; the entries
    keep what they hold, and a reader reports which items it sent so.
+   Since 0.26, the `presentation` entries in force at the end of the
+   path, found along the whole path whatever step 3 selected, apply
+   before the `omit`: an `item` entry one names contributes nothing at
+   its own place, and the presentation's `items` are contributed at
+   the place of the last entry it names, where that entry would have
+   contributed.
 5. The canonical request is settings plus the item list, encoded as the
    payload profile's request with `store: false` and no
    `previous_response_id`. Its hash is `request_hash`.
@@ -3943,26 +3992,31 @@ dispatches and decisions, environment, outcome and cross-session links.
 
 ## Changes since 0.25
 
-Two optional members of an
-`item` entry and one clause of the resume rule. A 0.25 file is a 0.26
-file that holds neither member, and no hash changes.
+One entry type and two optional
+members of an `item` entry. A 0.25 file is a 0.26 file that holds none
+of them, and no hash changes. A reader of 0.25 refuses a 0.26 file, as
+Versioning says, and so never builds a request from a path whose
+presentations it would ignore.
 
+- The path holds what happened, and how it was sent is said beside it.
+  Until 0.26 the items on a path were, one for one, the items of the
+  request, so where a provider could not take a thing as it was, the
+  record held only the form it was sent in. `presentation` is a
+  context entry that names `item` entries before it and holds the
+  items sent in their place. The context algorithm applies the
+  presentations in force, so a request is still rebuilt byte for byte
+  and its `request_hash` still verifies.
 - A call's result that arrives after the call's turn is recorded as
-  what it is, the call's output, and no longer only as the input a
-  harness framed it into. `late` marks that output; `interim` marks the
-  output a harness wrote in the call's turn to stand in its place.
-  Where the provider takes no output after the call's turn, the late
-  output is a branch off the path, and the input sent to the model
-  merges it back by naming it in `parents`. The path is still exactly
-  what was sent, and the branch is what it was made from. Where the
-  provider takes it, the late output is on the path and no `interim`
-  output was written.
-- A late output written as a branch is never the leaf, so a file whose
-  last line is one, as after a crash between it and its input, resumes
-  on the path it branched from, and the writer appends the input it
-  owes.
-- 0.23's `callee` trigger is unchanged: it is still the provenance of
-  the input, and the input now also names the late output.
+  what it is, the call's output, on the path. `late` marks that
+  output, with how the work ended; `interim` marks the output the
+  tool returned in the call's turn while the work went on. A harness
+  whose provider takes no second output for a call presents the late
+  output as an input and records the presentation. Until 0.26 that
+  input alone was recorded, under 0.23's `callee` trigger, which is
+  now the late output's `source`.
+- A session that moves to another provider presents again what the
+  new provider takes otherwise. The earlier presentation stays where
+  it is and still rebuilds the requests it was in force for.
 
 ## Changes since 0.24
 
@@ -5190,21 +5244,18 @@ which the `run` entry cannot name and which 0.3 adopts beside the
   digest in the session's directory, and, since 0.16, its media type in
   the file `<hex>.type` beside it. Whether a store's projection may
   share one directory across sessions is still open.
-- What a session writes when it moves to a provider that cannot take
-  what its path holds, since 0.26: a call left open across turns, or a
-  late output on the path far from its call, sent to a provider that
-  wants every call answered in its turn. The path is append-only and
-  is what was sent, so the earlier form cannot be rewritten in place.
-  Candidates: a branch from before the first such call whose items are
-  copies in the form the new provider takes, each naming what it was
-  made from; or a member of `config` that, like `omit`, says how the
-  items it lists are sent from there on. Moving the other way needs
-  nothing: a provider that takes late outputs also takes an `interim`
-  output and an input.
+- What a provider's adapter did to a request after the harness built
+  it, since 0.26: turns joined, items reordered or left out, text an
+  intermediary added. A `presentation` says what the harness sent,
+  and its `by` lets an adapter say what it sent in turn, as far as it
+  knows. Whether that belongs on the path, where it would enter the
+  `request_hash`, or beside the `response` it served, as a statement
+  the hash does not cover, is open, and so is what is recorded for a
+  program that makes the model call itself and shows the harness none
+  of it.
 - Whether an event of a task (agenttool RFC 0002) has a true form as a
-  late output has: a provider that takes several responses to one call
-  suggests a non-final output of the call, written as a branch and
-  merged by the event's input the same way. Until it is defined an
-  event is recorded as its input alone.
+  late output has: an item of its own, or a non-final output of the
+  emitting call, with its frame a `presentation`. Until it is defined
+  an event is recorded as the input it was sent as.
 - The venue: this repository, a standalone repository, or a proposal to
   openresponses.org as a companion document.
