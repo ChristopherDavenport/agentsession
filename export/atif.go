@@ -296,6 +296,9 @@ type builder struct {
 	// item entry it names: the step for such an entry carries the true
 	// item, and the presentation says what was sent in its place.
 	presented map[string]*agentsession.PresentationEntry
+	// answered is the calls whose step has had its output, reset when a
+	// later call with the same ID gets a step.
+	answered map[string]bool
 	// sent is the item the request at the leaf sends for each entry it
 	// sends with a placeholder, by entry ID.
 	sent map[string]openresponses.Item
@@ -795,8 +798,14 @@ func (b *builder) item(e *agentsession.ItemEntry) error {
 		}
 		// A second output of a call, its late output (0.26), is a step
 		// of its own at its place on the path: attached to its call's
-		// step it would move before the items between them.
-		answered := b.outputs[v.CallID]
+		// step it would move before the items between them. The first
+		// output of each call made, one id repeated in an old file
+		// included, goes to the call's step.
+		answered := b.answered[v.CallID]
+		if b.answered == nil {
+			b.answered = map[string]bool{}
+		}
+		b.answered[v.CallID] = true
 		b.outputs[v.CallID] = true
 		if len(e.Parents) > 0 {
 			// Where the answer came from, which the subsession
@@ -822,15 +831,21 @@ func (b *builder) item(e *agentsession.ItemEntry) error {
 			b.stepFrom[idx] = append(b.stepFrom[idx], e)
 			return nil
 		}
-		// An output without its call in this path: a system step so the
-		// document still validates.
+		// An output that is not the first of its call's step: a system
+		// step so the document still validates. A late output is
+		// labelled as what it is and not as an orphan.
+		_, isLate := agentsession.LateOf(v)
 		step := atif.Step{
 			Source:      atif.SourceSystem,
 			Message:     atif.Text(""),
 			Observation: &atif.Observation{Results: []atif.ObservationResult{{Content: outputContent(v.Output, b.side)}}},
 			Extra:       b.itemExtra(e),
 		}
-		step.Extra["orphan_call_id"] = v.CallID
+		if isLate && ok {
+			step.Extra["late_call_id"] = v.CallID
+		} else {
+			step.Extra["orphan_call_id"] = v.CallID
+		}
 		if taken {
 			step.IsCopiedContext = atif.Ptr(true)
 		}
@@ -896,14 +911,6 @@ func (b *builder) itemExtra(e *agentsession.ItemEntry) map[string]any {
 	} else if e.InstructionsLayers != nil {
 		// Several, as written: a list in the message's order (0.18).
 		agentSessionExtra(extra)["instructions_part"] = e.InstructionsLayers
-	}
-	if e.Interim != nil {
-		// An output written in its call's turn, the work going on (0.26).
-		agentSessionExtra(extra)["interim"] = e.Interim
-	}
-	if e.Late != nil {
-		// A call's late output, on the path where it answers the call.
-		agentSessionExtra(extra)["late"] = e.Late
 	}
 	if p := b.presented[e.ID]; p != nil {
 		// The step holds the item as it happened; what was sent in its
@@ -1169,6 +1176,7 @@ func (b *builder) flushGroupItems(g *agentGroup, resp *agentsession.ResponseEntr
 		}
 		if fc, ok := e.Item.(*openresponses.FunctionCall); ok {
 			b.callStep[fc.CallID] = idx
+			delete(b.answered, fc.CallID)
 		}
 	}
 }

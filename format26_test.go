@@ -68,20 +68,21 @@ func newLateRun(t *testing.T, id string) *lateRun {
 	r.cfg = must(&ConfigEntry{Model: "gpt-5", Instructions: ptr("Work in the project.")})
 	r.user = must(NewItemEntry(openresponses.UserText("Start the build and carry on.")))
 	r.call = callTurn(t, s, must, "resp_1", &openresponses.FunctionCall{ID: "fc_1", Status: "completed", CallID: "call_build", Name: "build", Arguments: "{}"})
-	out := NewItemEntry(openresponses.NewFunctionCallOutput("call_build", "Started as task t1; its result follows."))
-	out.Interim = &Interim{Task: "t1"}
-	r.interim = must(out)
+	r.interim = must(interimOutput("Started as task t1; its result follows."))
 	say("resp_2", "The build runs; nothing else is open.")
 	return r
 }
 
 // lateOutput is the call's late output, an input under the callee
 // trigger.
-func lateOutput() *ItemEntry {
-	e := NewItemEntry(openresponses.NewFunctionCallOutput("call_build", "build ok, 0 errors"))
-	e.Late = &Late{Status: LateCompleted, Task: "t1"}
-	e.Source = NewCalleeTrigger("call_build", "t1")
-	return e
+func lateOutput() *ItemEntry { return lateOutput2("call_build") }
+
+// interimOutput is the output a call returned in its turn while its
+// work went on.
+func interimOutput(text string) *ItemEntry {
+	out := openresponses.NewFunctionCallOutput("call_build", text)
+	MarkInterim(out, "t1")
+	return NewItemEntry(out)
 }
 
 // appendLate appends the late output under the leaf.
@@ -156,19 +157,23 @@ func TestLateFixtures(t *testing.T) {
 	}
 }
 
-// TestInterimAndLateMembers: both members round-trip with a stable id,
-// read back typed, and one in a form the format does not define, or on
-// an item that is no output, is kept as written and not typed.
+// TestInterimAndLateMembers: both members are members of the item: they
+// round-trip with the entry under a stable id, the accessors read them,
+// the item's hash covers them, and one in a form the format does not
+// define, or on an item that is no output, reads as written, has no
+// accessor value, is refused on append and is reported by the checker.
 func TestInterimAndLateMembers(t *testing.T) {
-	e := lateOutput()
-	e.Interim = &Interim{}
+	out := openresponses.NewFunctionCallOutput("call_build", "done")
+	MarkInterim(out, "")
+	MarkLate(out, LateCompleted, "t1")
+	e := NewItemEntry(out)
 	e.ID, e.Parent = "x", ""
 	e.Timestamp = fixedTime
 	data, err := MarshalEntry(e)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`"interim":{}`, `"late":{"status":"completed","task":"t1"}`} {
+	for _, want := range []string{`"openresponses-experimental.interim":{}`, `"openresponses-experimental.late":{"status":"completed","task":"t1"}`} {
 		if !strings.Contains(string(data), want) {
 			t.Errorf("%s lacks %s", data, want)
 		}
@@ -178,8 +183,11 @@ func TestInterimAndLateMembers(t *testing.T) {
 		t.Fatal(err)
 	}
 	it := back.(*ItemEntry)
-	if it.Interim == nil || it.Late == nil || it.Late.Status != LateCompleted || it.Late.Task != "t1" || it.Unknown != nil {
-		t.Errorf("read back %+v, unknown %v", it, it.Unknown)
+	if i, ok := InterimOf(it.Item); !ok || i.Task != "" {
+		t.Errorf("InterimOf = %+v, %v", i, ok)
+	}
+	if l, ok := LateOf(it.Item); !ok || l.Status != LateCompleted || l.Task != "t1" || it.Unknown != nil {
+		t.Errorf("LateOf = %+v, %v, unknown %v", l, ok, it.Unknown)
 	}
 	again, err := MarshalEntry(back)
 	if err != nil || !bytes.Equal(again, data) {
@@ -189,54 +197,74 @@ func TestInterimAndLateMembers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// A member of one form with a task the entry does not hash apart is
-	// a different line: the members are hashed.
-	plain := lateOutput()
-	plain.Late = nil
+	plain := NewItemEntry(openresponses.NewFunctionCallOutput("call_build", "done"))
 	plain.Timestamp, plain.ID = fixedTime, "x"
 	other, err := MarshalEntry(plain)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if a, _, _ := EntryHashes(other); a == hash {
-		t.Error("an entry with no late hashes as one with it")
+		t.Error("an item with no members hashes as one with them")
+	}
+	if _, ok := LateOf(plain.Item); ok {
+		t.Error("LateOf an item with none")
+	}
+	// The members are in the request: they are the item's.
+	if ctx, err := New(Header{}).Context(); err != nil || len(ctx.Items) != 0 {
+		t.Fatal("empty context", err)
 	}
 
-	out := `"item":{"type":"function_call_output","call_id":"c1","output":"x"}`
-	msg := `"item":{"type":"message","role":"user","content":[{"type":"input_text","text":"hi"}]}`
+	outJSON := `"item":{"type":"function_call_output","call_id":"call_build","output":"x"`
+	msgJSON := `"item":{"type":"message","role":"user","content":[{"type":"input_text","text":"hi"}]`
 	for name, tt := range map[string]struct {
-		body    string
-		member  string
-		unknown bool
+		body   string
+		member string
+		valid  bool
 	}{
-		"late status unknown":    {out + `,"late":{"status":"weird"}`, "late", true},
-		"late no status":         {out + `,"late":{"task":"t1"}`, "late", true},
-		"late not an object":     {out + `,"late":"completed"`, "late", true},
-		"interim task a number":  {out + `,"interim":{"task":3}`, "interim", true},
-		"interim not an object":  {out + `,"interim":true`, "interim", true},
-		"late on a message":      {msg + `,"late":{"status":"failed"}`, "late", true},
-		"interim on a message":   {msg + `,"interim":{}`, "interim", true},
-		"late failed, extra key": {out + `,"late":{"status":"failed","x":1}`, "late", false},
+		"late status unknown":    {outJSON + `,"` + MemberLate + `":{"status":"weird"}}`, MemberLate, false},
+		"late no status":         {outJSON + `,"` + MemberLate + `":{"task":"t1"}}`, MemberLate, false},
+		"late not an object":     {outJSON + `,"` + MemberLate + `":"completed"}`, MemberLate, false},
+		"interim task a number":  {outJSON + `,"` + MemberInterim + `":{"task":3}}`, MemberInterim, false},
+		"interim not an object":  {outJSON + `,"` + MemberInterim + `":true}`, MemberInterim, false},
+		"late on a message":      {msgJSON + `,"` + MemberLate + `":{"status":"failed"}}`, MemberLate, false},
+		"interim on a message":   {msgJSON + `,"` + MemberInterim + `":{}}`, MemberInterim, false},
+		"late failed, extra key": {outJSON + `,"` + MemberLate + `":{"status":"failed","x":1}}`, MemberLate, true},
 	} {
 		line := `{"type":"item","id":"x","parent":null,"ts":"2026-12-17T10:00:00Z",` + tt.body + `}`
 		got, err := UnmarshalEntry([]byte(line))
 		if err != nil {
-			t.Fatalf("%s: %v", name, err)
+			t.Fatalf("%s: read failed: %v", name, err)
 		}
 		it := got.(*ItemEntry)
-		_, kept := it.Unknown[tt.member]
-		if kept != tt.unknown {
-			t.Errorf("%s: kept as unknown = %v, want %v", name, kept, tt.unknown)
-		}
-		if tt.unknown && (it.Interim != nil || it.Late != nil) {
-			t.Errorf("%s: typed %+v %+v", name, it.Interim, it.Late)
+		_, isLate := LateOf(it.Item)
+		_, isInterim := InterimOf(it.Item)
+		if (isLate || isInterim) != tt.valid {
+			t.Errorf("%s: accessors say late %v interim %v, want valid %v", name, isLate, isInterim, tt.valid)
 		}
 		back, err := MarshalEntry(got)
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
-		if !sameJSON(t, members(t, back)[tt.member], members(t, []byte(line))[tt.member]) {
-			t.Errorf("%s: rewrite changed %s: %s", name, tt.member, back)
+		if !sameJSON(t, members(t, back)["item"], members(t, []byte(line))["item"]) {
+			t.Errorf("%s: rewrite changed the item: %s", name, back)
+		}
+		it.ID, it.Parent = "", ""
+		_, err = New(Header{}).Append(got)
+		if (err == nil) != tt.valid {
+			t.Errorf("%s: Append = %v, valid %v", name, err, tt.valid)
+		}
+		if !tt.valid && !errors.Is(err, ErrBadLate) {
+			t.Errorf("%s: Append = %v, want ErrBadLate", name, err)
+		}
+		// A read file holding it is reported by the checker.
+		in, _ := hashedLines(t, Format, `"type":"item","item":{"type":"function_call","id":"fc","call_id":"call_build","name":"b","arguments":"{}"}`, strings.TrimPrefix(`"type":"item",`+tt.body, ""))
+		sess, err := Read(strings.NewReader(in))
+		if err != nil {
+			t.Fatalf("%s: Read: %v", name, err)
+		}
+		verr := sess.VerifyRecords(sess.Leaf())
+		if !tt.valid && !errors.Is(verr, ErrBadLate) {
+			t.Errorf("%s: VerifyRecords = %v, want ErrBadLate", name, verr)
 		}
 	}
 }
@@ -470,7 +498,7 @@ func TestPresentationChecks(t *testing.T) {
 		}
 	}
 	// A late output for a call no function call precedes.
-	in, _ := hashedLines(t, Format, `"type":"item","item":{"type":"function_call_output","call_id":"c9","output":"x"},"late":{"status":"completed"}`)
+	in, _ := hashedLines(t, Format, `"type":"item","item":{"type":"function_call_output","call_id":"c9","output":"x","`+MemberLate+`":{"status":"completed"}}`)
 	s, err := Read(strings.NewReader(in))
 	if err != nil {
 		t.Fatal(err)
@@ -752,7 +780,8 @@ func TestPresentationTrust(t *testing.T) {
 // TestLateIsAnInput: a late output on the path of a call that has an
 // output answers nothing and the call stays answered; one for a call
 // with no output answers it; as an input under a callee trigger it
-// starts a run, as an item or as a queued entry's item.
+// starts a run, as an item or as a queued entry's item; a path holds one
+// late output for a call.
 func TestLateIsAnInput(t *testing.T) {
 	r := newLateRun(t, "01995b2a-0000-7000-8000-0000000000ec")
 	r.appendLate()
@@ -767,18 +796,33 @@ func TestLateIsAnInput(t *testing.T) {
 	if err := r.s.VerifyRecords(r.s.Leaf()); err != nil {
 		t.Errorf("VerifyRecords: %v", err)
 	}
+	// A second late output for the call is refused, and reported in a
+	// file that holds it.
+	if _, err := r.s.Append(lateOutput()); !errors.Is(err, ErrLateRepeated) {
+		t.Errorf("a second late output: %v, want ErrLateRepeated", err)
+	}
+	in, _ := hashedLines(t, Format,
+		`"type":"item","item":{"type":"function_call","id":"fc","call_id":"c1","name":"b","arguments":"{}"}`,
+		`"type":"item","item":{"type":"function_call_output","call_id":"c1","output":"a","`+MemberLate+`":{"status":"completed"}}`,
+		`"type":"item","item":{"type":"function_call_output","call_id":"c1","output":"b","`+MemberLate+`":{"status":"completed"}}`)
+	if sess, err := Read(strings.NewReader(in)); err != nil {
+		t.Fatal(err)
+	} else if err := sess.VerifyRecords(sess.Leaf()); !errors.Is(err, ErrLateRepeated) {
+		t.Errorf("VerifyRecords of two late outputs = %v", err)
+	}
 
 	// A run started by the late output, as the item under the trigger.
+	r2 := newLateRun(t, "01995b2a-0000-7000-8000-0000000000f3")
 	start := NewRunStart("r2", SourceInput, "")
 	start.Trigger = NewCalleeTrigger("call_build", "t1")
-	r.must(start)
-	r.must(lateOutput2("call_build"))
-	r.say("resp_5", "Noted.")
-	r.must(NewRunEnd("r2", ReasonDone, "", nil))
-	if err := r.s.VerifyRecords(r.s.Leaf()); err != nil {
+	r2.must(start)
+	r2.must(lateOutput())
+	r2.say("resp_5", "Noted.")
+	r2.must(NewRunEnd("r2", ReasonDone, "", nil))
+	if err := r2.s.VerifyRecords(r2.s.Leaf()); err != nil {
 		t.Errorf("a run started by a late output: %v", err)
 	}
-	runs, _ := r.s.Runs(r.s.Leaf())
+	runs, _ := r2.s.Runs(r2.s.Leaf())
 	if got := ComputeSource(runs[len(runs)-1]); got != SourceInput {
 		t.Errorf("source = %s, want input", got)
 	}
@@ -787,16 +831,17 @@ func TestLateIsAnInput(t *testing.T) {
 	}
 
 	// As a queued entry's item, then the item naming it.
-	q := NewQueued(lateOutput2("call_build").Item, ModeSteer)
+	r3 := newLateRun(t, "01995b2a-0000-7000-8000-0000000000f4")
+	q := NewQueued(lateOutput().Item, ModeSteer)
 	q.Trigger = NewCalleeTrigger("call_build", "t1")
-	qid := r.must(q)
-	in := lateOutput2("call_build")
-	in.QueuedFrom = qid
-	r.must(in)
-	if pend, _ := r.s.PendingQueued(r.s.Leaf()); len(pend) != 0 {
+	qid := r3.must(q)
+	item := lateOutput()
+	item.QueuedFrom = qid
+	r3.must(item)
+	if pend, _ := r3.s.PendingQueued(r3.s.Leaf()); len(pend) != 0 {
 		t.Errorf("queued still waiting: %d", len(pend))
 	}
-	if err := r.s.VerifyRecords(r.s.Leaf()); err != nil {
+	if err := r3.s.VerifyRecords(r3.s.Leaf()); err != nil {
 		t.Errorf("a queued late output: %v", err)
 	}
 
@@ -808,17 +853,35 @@ func TestLateIsAnInput(t *testing.T) {
 	must3(&ConfigEntry{Model: "gpt-5"})
 	must3(NewItemEntry(openresponses.UserText("go")))
 	callTurn(t, s3, must3, "resp_1", &openresponses.FunctionCall{ID: "fc_1", CallID: "call_build", Name: "build", Arguments: "{}"})
-	interim := NewItemEntry(openresponses.NewFunctionCallOutput("call_build", "started"))
-	interim.Interim = &Interim{Task: "t1"}
-	must3(interim)
+	must3(interimOutput("started"))
 	st := NewRunStart("r2", SourceInput, "")
 	st.Trigger = NewCalleeTrigger("call_build", "t1")
 	must3(st)
 	must3(lateOutput())
-	must3(NewRunEnd("r2", ReasonAborted, "", nil))
+	end := must3(NewRunEnd("r2", ReasonAborted, "", nil))
 	if err := s3.VerifyRecords(s3.Leaf()); err != nil {
 		t.Errorf("a run of a late output alone: %v", err)
 	}
+	run3, _ := s3.Runs(s3.Leaf())
+	if got := ComputeReason(run3[0].Path, run3[0].Segment); got != ReasonAborted {
+		t.Errorf("reason = %s, want aborted", got)
+	}
+	// Written as stopped, the run is reported: the late output answers
+	// nothing.
+	wrong, must4, _ := fixtureSession(t, Header{ID: "01995b2a-0000-7000-8000-0000000000ef"}, "2026-12-17T09:00:00Z")
+	must4(&ConfigEntry{Model: "gpt-5"})
+	must4(NewItemEntry(openresponses.UserText("go")))
+	callTurn(t, wrong, must4, "resp_1", &openresponses.FunctionCall{ID: "fc_1", CallID: "call_build", Name: "build", Arguments: "{}"})
+	must4(interimOutput("started"))
+	st2 := NewRunStart("r2", SourceInput, "")
+	st2.Trigger = NewCalleeTrigger("call_build", "t1")
+	must4(st2)
+	must4(lateOutput())
+	must4(NewRunEnd("r2", ReasonStopped, "", nil))
+	if err := wrong.VerifyRecords(wrong.Leaf()); !errors.Is(err, ErrReasonMismatch) {
+		t.Errorf("stopped over a late output alone: %v, want ErrReasonMismatch", err)
+	}
+	_ = end
 
 	// A call with no output: the late output answers it, and the run
 	// that holds it is the stopped shape.
@@ -839,7 +902,9 @@ func TestLateIsAnInput(t *testing.T) {
 
 // lateOutput2 is a late output of the call.
 func lateOutput2(callID string) *ItemEntry {
-	e := lateOutput()
-	e.Item = openresponses.NewFunctionCallOutput(callID, "build ok, 0 errors")
+	out := openresponses.NewFunctionCallOutput(callID, "build ok, 0 errors")
+	MarkLate(out, LateCompleted, "t1")
+	e := NewItemEntry(out)
+	e.Source = NewCalleeTrigger(callID, "t1")
 	return e
 }

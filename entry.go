@@ -370,56 +370,6 @@ type ItemEntry struct {
 	// in another form is kept whole as written in Unknown and
 	// InstructionsLayers is nil.
 	InstructionsLayers []LayerRef `json:"-" member:"instructions_part"`
-	// Interim says, in format 0.26, that the entry's output was written
-	// in its call's turn and the call's work goes on after it, as a
-	// task's does: the output answers the call and is in context, and
-	// the call's late output ([Late]) is the result. It is defined on a
-	// function call output's entry alone; an interim member on any
-	// other item, or in another form, is kept as written in Unknown and
-	// Interim is nil.
-	Interim *Interim `json:"-" member:"interim"`
-	// Late says, in format 0.26, that the item is the call's late
-	// output: what the callee handed back after the call's turn, as it
-	// gave it. It is defined on a function call output's entry alone; a
-	// late member on any other item, or in another form (a status other
-	// than the three, [LateCompleted] and the like), is kept as written
-	// in Unknown and Late is nil. A late output is appended under the
-	// leaf as any input is, with the call's callee trigger as its
-	// Source; how it was sent is a [PresentationEntry]'s to say.
-	Late *Late `json:"-" member:"late"`
-}
-
-// Interim is an item entry's interim member (RFC 0001, item, since
-// 0.26).
-type Interim struct {
-	// Task is the callee's ID for the work, as a callee trigger's task
-	// is. It is empty when the member names none.
-	Task string `json:"task,omitempty"`
-}
-
-// Statuses a [Late] output may carry.
-const (
-	// LateCompleted: the callee finished the work.
-	LateCompleted = "completed"
-	// LateFailed: the callee's work failed.
-	LateFailed = "failed"
-	// LateCancelled: the work was cancelled.
-	LateCancelled = "cancelled"
-)
-
-// Late is an item entry's late member (RFC 0001, item, since 0.26).
-type Late struct {
-	// Status is how the work ended: [LateCompleted], [LateFailed] or
-	// [LateCancelled].
-	Status string `json:"status"`
-	// Task is the callee's ID for the work, as [Interim]'s is. It is
-	// empty when the member names none.
-	Task string `json:"task,omitempty"`
-}
-
-// lateStatus reports whether s is one of the three statuses.
-func lateStatus(s string) bool {
-	return s == LateCompleted || s == LateFailed || s == LateCancelled
 }
 
 // Layers returns the instruction layers the item names in its
@@ -2798,7 +2748,7 @@ func (e *ItemEntry) MarshalJSON() ([]byte, error) {
 		return nil, errors.New("agentsession: item entry has no item")
 	}
 	type plain ItemEntry
-	if !e.Failed && e.FromLink == "" && e.CopiedFrom == nil && e.Trust == nil && e.InstructionsPart == nil && e.InstructionsLayers == nil && e.Interim == nil && e.Late == nil {
+	if !e.Failed && e.FromLink == "" && e.CopiedFrom == nil && e.Trust == nil && e.InstructionsPart == nil && e.InstructionsLayers == nil {
 		return marshalEntry(TypeItem, &e.EntryBase, (*plain)(e))
 	}
 	if _, ok := e.Item.(*openresponses.FunctionCallOutput); e.Failed && !ok {
@@ -2826,18 +2776,10 @@ func (e *ItemEntry) MarshalJSON() ([]byte, error) {
 	if e.CopiedFrom != nil && e.CopiedFrom.Session == "" {
 		return nil, errors.New("agentsession: copied_from names no session")
 	}
-	if e.Interim != nil || e.Late != nil {
-		if _, ok := e.Item.(*openresponses.FunctionCallOutput); !ok {
-			return nil, fmt.Errorf("%w: interim and late are defined on a function call output's entry alone", ErrBadLate)
-		}
-	}
-	if e.Late != nil && !lateStatus(e.Late.Status) {
-		return nil, fmt.Errorf("%w: status %q", ErrBadLate, e.Late.Status)
-	}
 	for _, m := range []struct {
 		key string
 		set bool
-	}{{"failed", e.Failed}, {"from_link", e.FromLink != ""}, {"copied_from", e.CopiedFrom != nil}, {"trust", e.Trust != nil}, {"instructions_part", e.InstructionsPart != nil || e.InstructionsLayers != nil}, {"interim", e.Interim != nil}, {"late", e.Late != nil}} {
+	}{{"failed", e.Failed}, {"from_link", e.FromLink != ""}, {"copied_from", e.CopiedFrom != nil}, {"trust", e.Trust != nil}, {"instructions_part", e.InstructionsPart != nil || e.InstructionsLayers != nil}} {
 		if _, dup := e.Unknown[m.key]; dup && m.set {
 			return nil, fmt.Errorf("agentsession: item entry has %s both typed and unknown", m.key)
 		}
@@ -2855,9 +2797,7 @@ func (e *ItemEntry) MarshalJSON() ([]byte, error) {
 		CopiedFrom       *CopiedFrom `json:"copied_from,omitempty"`
 		Trust            *Trust      `json:"trust,omitempty"`
 		InstructionsPart any         `json:"instructions_part,omitempty"`
-		Interim          *Interim    `json:"interim,omitempty"`
-		Late             *Late       `json:"late,omitempty"`
-	}{(*plain)(e), e.Failed, e.FromLink, e.CopiedFrom, e.Trust, layers, e.Interim, e.Late})
+	}{(*plain)(e), e.Failed, e.FromLink, e.CopiedFrom, e.Trust, layers})
 }
 
 // UnmarshalJSON decodes the entry, dispatching the item through the
@@ -2928,14 +2868,6 @@ func (e *ItemEntry) decodeMembers(_ []byte, all map[string]json.RawMessage) erro
 		promote(&e.EntryBase, "copied_from", &e.CopiedFrom)
 	}
 	promoteTrust(&e.EntryBase, &e.Trust)
-	// interim and late are taken in the forms 0.26 defines, on an
-	// output's entry, in a file of any minor; anything else is kept as
-	// written.
-	e.Interim, e.Late = nil, nil
-	if _, ok := e.Item.(*openresponses.FunctionCallOutput); ok {
-		promote(&e.EntryBase, "interim", &e.Interim)
-		promoteIf(&e.EntryBase, "late", &e.Late, func(l *Late) bool { return lateStatus(l.Status) })
-	}
 	// instructions_part is taken in the forms 0.17 and 0.18 define, an
 	// object or a list of them, on a message's entry, in a file of any
 	// minor; anything else is kept as written.

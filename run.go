@@ -928,7 +928,7 @@ func answersACall(segment []Entry, calls []*Call) bool {
 			if _, ok := v.Item.(*openresponses.FunctionCallOutput); !ok {
 				continue
 			}
-			if v.Late != nil && !isCallOutput(calls, v) {
+			if _, late := LateOf(v.Item); late && !isCallOutput(calls, v) {
 				continue
 			}
 			return true
@@ -1114,7 +1114,7 @@ func (s *Session) VerifyRecords(leaf string) error {
 	if err := verifyCalleeRefs(path); err != nil {
 		return err
 	}
-	if err := verifyLateCalls(path); err != nil {
+	if err := verifyLate(path); err != nil {
 		return err
 	}
 	if err := verifyPresentations(path); err != nil {

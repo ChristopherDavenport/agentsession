@@ -808,6 +808,16 @@ func (s *Session) checkCallRules(e Entry, parent string) error {
 			// A copied item is no response's output in this session.
 			return fmt.Errorf("%w: a copied item names response %s", ErrBadCopiedFrom, v.ResponseID)
 		}
+		if _, late := LateOf(v.Item); late {
+			callID := v.Item.(*openresponses.FunctionCallOutput).CallID
+			for _, pe := range s.path(parent) {
+				if pi, ok := pe.(*ItemEntry); ok {
+					if _, other := LateOf(pi.Item); other && pi.Item.(*openresponses.FunctionCallOutput).CallID == callID {
+						return fmt.Errorf("%w: %s for %q", ErrLateRepeated, pi.ID, callID)
+					}
+				}
+			}
+		}
 		if out, ok := v.Item.(*openresponses.FunctionCallOutput); ok && v.CopiedFrom == nil && s.copied[out.CallID] {
 			return fmt.Errorf("%w: output of %s", ErrBadCopiedFrom, out.CallID)
 		}
@@ -1538,11 +1548,8 @@ func validateEntry(e Entry) error {
 		if v.Item == nil {
 			return errors.New("agentsession: item entry has no item")
 		}
-		if _, isOut := v.Item.(*openresponses.FunctionCallOutput); !isOut && (v.Interim != nil || v.Late != nil) {
-			return fmt.Errorf("%w: interim and late are defined on a function call output's entry alone", ErrBadLate)
-		}
-		if v.Late != nil && !lateStatus(v.Late.Status) {
-			return fmt.Errorf("%w: status %q", ErrBadLate, v.Late.Status)
+		if err := checkLateForm(v.Item); err != nil {
+			return err
 		}
 		if _, ok := v.Item.(*openresponses.ItemReference); ok {
 			// The format's ingress rule: an entry carries what the
