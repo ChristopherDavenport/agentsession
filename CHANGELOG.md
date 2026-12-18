@@ -17,23 +17,36 @@ versions may break the API.
   marks an output written in its call's turn while the work goes on;
   `ItemEntry.Late` (`Late{Status, Task}`, statuses `LateCompleted`,
   `LateFailed`, `LateCancelled`) marks the call's late output, as the
-  callee gave it. A member on another item, or in another form, is kept
-  as written. An append refuses the first (`ErrBadLate`). The ATIF
-  export carries both beside the step's other members, and a redactor
-  keeps them.
-- **Changed: a late output written as a branch is never the leaf.** A
-  late output whose call already has an output on its path
-  (`Session.LateAsBranch`) is passed over by every clause of the resume
-  rule, so a file ending with one resumes at the newest entry among the
-  others, and no entry is appended under one (`ErrLateHasChild`).
-  `Session.VerifyRecords` reports a late output naming no function call
-  before it (`ErrBadLateCall`), a branch with a child, and an item whose
-  `parents` name a late output of a call other than its callee
-  trigger's `ref` (`ErrBadLateParents`).
-- **Added: `Session.LateOwed` and `Session.LateOf`.** `LateOwed(leaf)`
-  returns the late outputs written as a branch off the path to `leaf`
-  that no item on it names in `parents`, the deliveries still owed;
-  `LateOf(input)` returns the late output an input names.
+  callee gave it, an ordinary item on the path under the call's
+  `callee` trigger. A member on another item, or in another form, is
+  kept as written; an append refuses it (`ErrBadLate`). A late output
+  never changes the state of its call: one for a call with an output
+  is an input, one for a call with none answers it. `VerifyRecords`
+  reports a late output naming no function call before it
+  (`ErrBadLateCall`).
+- **Added: the `presentation` record entry (RFC 0001, presentation,
+  since 0.26).** `PresentationEntry` (`TypePresentation`, `Of`,
+  `Items`, `By`; `NewPresentation`, `NewPresentationWithdrawn`) says
+  what an adapter sent to the model in place of entries on the path.
+  An absent `items` withdraws (`Withdraws`), an empty one sends nothing.
+  It contributes nothing to the context, so the request and every
+  `request_hash` are the ones the path gives. An append refuses a
+  presentation with no `by`, no entry, an entry twice or an entry that
+  is no item entry before it (`ErrBadPresentation`), and
+  `VerifyRecords` reports the same.
+- **Added: `Presented`, `Session.PresentedAt`, `Session.PresentedFor`,
+  `PresentationsInForce`, `PresentationFor`.** `Presented` gives what
+  was sent: the context with the presentations in force applied, the
+  items at the place of the last entry each names, then the omit
+  setting. It is not hashed and nothing verifies against it.
+  `PresentedFor` does it for a response's request with the
+  presentations before the response. A presentation is in force until
+  a later one names any entry it names, which replaces it whole.
+- **Changed: the ATIF export.** A presentation rides on the next step
+  and the step of an entry it names carries it as `presented_by`; a
+  second output of a call, its late output, is a step of its own at its
+  place instead of an observation of its call's step. `interim` and
+  `late` are carried in the step's extra. A redactor keeps all of it.
 
 ## v0.0.46 - 2026-12-15
 
