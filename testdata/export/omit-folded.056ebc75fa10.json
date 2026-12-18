@@ -469,10 +469,10 @@
           "type": "item"
         }
       },
-      "format": "agentsession/0.25",
+      "format": "agentsession/0.26",
       "leaf": "sha256:056ebc75fa1090a41fdbd7a6684c267817e29c15015d961a29d46a5782418bac",
       "main": true,
-      "visible": "sha256:5de0da3c1667641f1917971085452f011f4d1ef94f462de40ed57840b9737096"
+      "visible": "sha256:237edc22b70248b3b0051d39473fc0c94ad3a47b68ba49f54385c5df70bd3657"
     },
     "openresponses": {
       "payload": "openresponses/2026-04-24"

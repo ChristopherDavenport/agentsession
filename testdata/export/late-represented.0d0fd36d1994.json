@@ -1,0 +1,508 @@
+{
+  "schema_version": "ATIF-v1.8",
+  "session_id": "01995b2a-0000-7000-8000-0000000000f2",
+  "trajectory_id": "sha256:0d0fd36d19944542f5747724e94505ab3a1f8caca1afa94eb53d809f2847883d",
+  "agent": {
+    "name": "fixture",
+    "version": "1",
+    "model_name": "gpt-5"
+  },
+  "steps": [
+    {
+      "step_id": 1,
+      "timestamp": "2026-12-17T09:00:02Z",
+      "source": "user",
+      "message": "Start the build and carry on.",
+      "extra": {
+        "agentsession": {
+          "entry_id": "sha256:1ee27635859e6490e3957671a837b56975b9a1dd368ac718f0c6c82121c775d1",
+          "visible": "sha256:353c635a162618847248b69543a3912120818e2e34e885fcc653d40ccb55baa3"
+        },
+        "config_entries": [
+          "sha256:5db4c48a7489dd75861f9fd2607e63116207248ba085ce9bb67e423457c5c92a"
+        ],
+        "openresponses": {
+          "item": {
+            "type": "message",
+            "role": "user",
+            "content": [
+              {
+                "type": "input_text",
+                "text": "Start the build and carry on."
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "step_id": 2,
+      "timestamp": "2026-12-17T09:00:04Z",
+      "source": "agent",
+      "model_name": "gpt-5",
+      "message": "",
+      "tool_calls": [
+        {
+          "tool_call_id": "call_build",
+          "function_name": "build",
+          "arguments": {}
+        }
+      ],
+      "observation": {
+        "results": [
+          {
+            "source_call_id": "call_build",
+            "content": "Started as task t1; its result follows.",
+            "extra": {
+              "agentsession": {
+                "entry_id": "sha256:e080e0d7a362a40b3680449d16826214b351fa566d141dc47e237fcf1719a86c"
+              },
+              "openresponses": {
+                "item": {
+                  "type": "function_call_output",
+                  "call_id": "call_build",
+                  "openresponses-experimental.interim": {
+                    "task": "t1"
+                  },
+                  "output": "Started as task t1; its result follows."
+                }
+              }
+            }
+          }
+        ]
+      },
+      "llm_call_count": 1,
+      "extra": {
+        "agentsession": {
+          "entry_id": "sha256:51c31a112731127891042e51a96bb37f0f53eefcc26f84eb188a6dbbfecbbff6",
+          "visible": "sha256:2ea7649b69d7aa3cff39f992a3a7acd6a0cc3caef716199a9fcffcef45756007"
+        },
+        "item_entry_ids": [
+          "sha256:73faf8495f4f8299f52427d948745fb92db64b1f1e9c1591be2ae7198459cd23"
+        ],
+        "openresponses": {
+          "items": [
+            {
+              "type": "function_call",
+              "id": "fc_1",
+              "status": "completed",
+              "call_id": "call_build",
+              "name": "build",
+              "arguments": "{}"
+            }
+          ],
+          "response": {
+            "entry_id": "sha256:51c31a112731127891042e51a96bb37f0f53eefcc26f84eb188a6dbbfecbbff6",
+            "model": "gpt-5",
+            "request_hash": "sha256:0f34fb13119b98c98b27ae31c5069315213728d572aa86198f85a8c470c404ce",
+            "response_id": "resp_1",
+            "status": "completed",
+            "ts": "2026-12-17T09:00:04Z"
+          }
+        }
+      }
+    },
+    {
+      "step_id": 3,
+      "timestamp": "2026-12-17T09:00:07Z",
+      "source": "agent",
+      "model_name": "gpt-5",
+      "message": "The build runs; nothing else is open.",
+      "llm_call_count": 1,
+      "extra": {
+        "agentsession": {
+          "entry_id": "sha256:81f57979c216170e4e07cf690f36520dc9cbfdb2554ae26cf2dba849e44049bb",
+          "visible": "sha256:035b101e170a43ffe538b58f758d549de86fcc15e5716bf77097a4b4d909273b"
+        },
+        "item_entry_ids": [
+          "sha256:8c8ed07d59c54f9b73902ea91eb469db083fc92cab5ad36f568907ec26f84703"
+        ],
+        "openresponses": {
+          "items": [
+            {
+              "type": "message",
+              "id": "msg_resp_2",
+              "status": "completed",
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "The build runs; nothing else is open.",
+                  "annotations": []
+                }
+              ]
+            }
+          ],
+          "response": {
+            "entry_id": "sha256:81f57979c216170e4e07cf690f36520dc9cbfdb2554ae26cf2dba849e44049bb",
+            "model": "gpt-5",
+            "request_hash": "sha256:6b9110305e715cff5e551f0333729aee79ff3669bf97f5519039e2ba578f2f89",
+            "response_id": "resp_2",
+            "status": "completed",
+            "ts": "2026-12-17T09:00:07Z"
+          }
+        }
+      }
+    },
+    {
+      "step_id": 4,
+      "timestamp": "2026-12-17T09:00:08Z",
+      "source": "system",
+      "message": "",
+      "observation": {
+        "results": [
+          {
+            "content": "build ok, 0 errors"
+          }
+        ]
+      },
+      "extra": {
+        "agentsession": {
+          "entry_id": "sha256:af983b780724e6db75ba3b4005ba4cc423512e81ea405dd2080e213c0670cdf3",
+          "presented_by": {
+            "by": "claudecli",
+            "entry_id": "sha256:ca1b9189d0cfc51aad9af3be9fa73a150aa3add68638892e35862fa66cb91eb4",
+            "items": [
+              {
+                "type": "message",
+                "role": "user",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "\u003ctask_notification task=\"t1\" status=\"completed\"\u003ebuild ok, 0 errors\u003c/task_notification\u003e"
+                  }
+                ]
+              }
+            ],
+            "of": [
+              "sha256:af983b780724e6db75ba3b4005ba4cc423512e81ea405dd2080e213c0670cdf3"
+            ]
+          },
+          "visible": "sha256:a4bfe9fc4be5a0e658a659b27c94517d44ec643e7e5f25280192292370ef6a24"
+        },
+        "late_call_id": "call_build",
+        "openresponses": {
+          "item": {
+            "type": "function_call_output",
+            "call_id": "call_build",
+            "openresponses-experimental.late": {
+              "status": "completed",
+              "task": "t1"
+            },
+            "output": "build ok, 0 errors"
+          }
+        },
+        "source": {
+          "kind": "callee",
+          "ref": "call_build",
+          "task": "t1"
+        }
+      }
+    },
+    {
+      "step_id": 5,
+      "timestamp": "2026-12-17T09:00:11Z",
+      "source": "agent",
+      "model_name": "gpt-5",
+      "message": "The build passed.",
+      "llm_call_count": 1,
+      "extra": {
+        "agentsession": {
+          "entry_id": "sha256:605b9783e92ce2f1ae41239f1a52ba2c258310165a29e3479e41886fc178771f",
+          "visible": "sha256:c9ddb91b243d5bc715bc2bc954c60979dcdc85f48f85f3f1bc473c6e9d822f9d"
+        },
+        "item_entry_ids": [
+          "sha256:8e73d9ecd3cf18841f4ba4396a2809f40767f04f86beabbb6690b93600619b84"
+        ],
+        "openresponses": {
+          "items": [
+            {
+              "type": "message",
+              "id": "msg_resp_3",
+              "status": "completed",
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "The build passed.",
+                  "annotations": []
+                }
+              ]
+            }
+          ],
+          "response": {
+            "entry_id": "sha256:605b9783e92ce2f1ae41239f1a52ba2c258310165a29e3479e41886fc178771f",
+            "model": "gpt-5",
+            "request_hash": "sha256:376605a75752b1fe32b6927f79f460ac081087392fa35af643e0807606c61f84",
+            "response_id": "resp_3",
+            "status": "completed",
+            "ts": "2026-12-17T09:00:11Z"
+          }
+        },
+        "presentations": [
+          {
+            "by": "dax",
+            "entry_id": "sha256:8916878516a9f2b923975068ed2e8dd478e40429e691ab9825f5a11657ab6864",
+            "items": [
+              {
+                "type": "message",
+                "role": "user",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "[The late result of your call call_build, task t1: build ok, 0 errors.]"
+                  }
+                ]
+              }
+            ],
+            "of": [
+              "sha256:af983b780724e6db75ba3b4005ba4cc423512e81ea405dd2080e213c0670cdf3"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "step_id": 6,
+      "timestamp": "2026-12-17T09:00:13Z",
+      "source": "user",
+      "message": "Now run the tests.",
+      "extra": {
+        "agentsession": {
+          "entry_id": "sha256:01859c7f53dec8cd4b998d40bf22dbf47c1c534ccbeab14663219a4b021ff13a",
+          "visible": "sha256:b3c6b4a20a0e62b81ff9250ab65019579a6c72a4c634d616705eb27ac8d65d69"
+        },
+        "openresponses": {
+          "item": {
+            "type": "message",
+            "role": "user",
+            "content": [
+              {
+                "type": "input_text",
+                "text": "Now run the tests."
+              }
+            ]
+          }
+        },
+        "presentations": [
+          {
+            "by": "claudecli",
+            "entry_id": "sha256:ca1b9189d0cfc51aad9af3be9fa73a150aa3add68638892e35862fa66cb91eb4",
+            "items": [
+              {
+                "type": "message",
+                "role": "user",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "\u003ctask_notification task=\"t1\" status=\"completed\"\u003ebuild ok, 0 errors\u003c/task_notification\u003e"
+                  }
+                ]
+              }
+            ],
+            "of": [
+              "sha256:af983b780724e6db75ba3b4005ba4cc423512e81ea405dd2080e213c0670cdf3"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "step_id": 7,
+      "timestamp": "2026-12-17T09:00:15Z",
+      "source": "agent",
+      "model_name": "gpt-5",
+      "message": "Running them.",
+      "llm_call_count": 1,
+      "extra": {
+        "agentsession": {
+          "entry_id": "sha256:0d0fd36d19944542f5747724e94505ab3a1f8caca1afa94eb53d809f2847883d",
+          "visible": "sha256:aed06883fa1b124e784f11f94456eb37030f6ebcaf8fa10c5a07910355e29b22"
+        },
+        "item_entry_ids": [
+          "sha256:f73a278bbd4444f699c86e5e54d7c775787329074eed7cff1aef1a158f955d90"
+        ],
+        "openresponses": {
+          "items": [
+            {
+              "type": "message",
+              "id": "msg_resp_4",
+              "status": "completed",
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "Running them.",
+                  "annotations": []
+                }
+              ]
+            }
+          ],
+          "response": {
+            "entry_id": "sha256:0d0fd36d19944542f5747724e94505ab3a1f8caca1afa94eb53d809f2847883d",
+            "model": "gpt-5",
+            "request_hash": "sha256:4179138317568e2b64ede3ec2b6c7cd7386a6342ac61bf1a42869837c6d53c04",
+            "response_id": "resp_4",
+            "status": "completed",
+            "ts": "2026-12-17T09:00:15Z"
+          }
+        }
+      }
+    }
+  ],
+  "notes": "total_steps counts the path's 4 model call(s), each response's attempts, folds, branch summaries and calls recorded with their usage alone, and not its 7 steps.",
+  "final_metrics": {
+    "total_prompt_tokens": 0,
+    "total_completion_tokens": 0,
+    "total_cached_tokens": 0,
+    "total_steps": 4
+  },
+  "extra": {
+    "agentsession": {
+      "cwd": "/work",
+      "entries": {
+        "sha256:01859c7f53dec8cd4b998d40bf22dbf47c1c534ccbeab14663219a4b021ff13a": {
+          "parent": "sha256:ca1b9189d0cfc51aad9af3be9fa73a150aa3add68638892e35862fa66cb91eb4",
+          "ts": "2026-12-17T09:00:13Z",
+          "type": "item"
+        },
+        "sha256:0d0fd36d19944542f5747724e94505ab3a1f8caca1afa94eb53d809f2847883d": {
+          "parent": "sha256:f73a278bbd4444f699c86e5e54d7c775787329074eed7cff1aef1a158f955d90",
+          "ts": "2026-12-17T09:00:15Z",
+          "type": "response"
+        },
+        "sha256:1ee27635859e6490e3957671a837b56975b9a1dd368ac718f0c6c82121c775d1": {
+          "parent": "sha256:5db4c48a7489dd75861f9fd2607e63116207248ba085ce9bb67e423457c5c92a",
+          "ts": "2026-12-17T09:00:02Z",
+          "type": "item"
+        },
+        "sha256:51c31a112731127891042e51a96bb37f0f53eefcc26f84eb188a6dbbfecbbff6": {
+          "parent": "sha256:73faf8495f4f8299f52427d948745fb92db64b1f1e9c1591be2ae7198459cd23",
+          "ts": "2026-12-17T09:00:04Z",
+          "type": "response"
+        },
+        "sha256:5db4c48a7489dd75861f9fd2607e63116207248ba085ce9bb67e423457c5c92a": {
+          "body": {
+            "instructions": "Work in the project.",
+            "model": "gpt-5"
+          },
+          "parent": null,
+          "ts": "2026-12-17T09:00:01Z",
+          "type": "config"
+        },
+        "sha256:605b9783e92ce2f1ae41239f1a52ba2c258310165a29e3479e41886fc178771f": {
+          "parent": "sha256:8e73d9ecd3cf18841f4ba4396a2809f40767f04f86beabbb6690b93600619b84",
+          "ts": "2026-12-17T09:00:11Z",
+          "type": "response"
+        },
+        "sha256:73faf8495f4f8299f52427d948745fb92db64b1f1e9c1591be2ae7198459cd23": {
+          "body": {
+            "response": "resp_1"
+          },
+          "parent": "sha256:1ee27635859e6490e3957671a837b56975b9a1dd368ac718f0c6c82121c775d1",
+          "ts": "2026-12-17T09:00:03Z",
+          "type": "item"
+        },
+        "sha256:81f57979c216170e4e07cf690f36520dc9cbfdb2554ae26cf2dba849e44049bb": {
+          "parent": "sha256:8c8ed07d59c54f9b73902ea91eb469db083fc92cab5ad36f568907ec26f84703",
+          "ts": "2026-12-17T09:00:07Z",
+          "type": "response"
+        },
+        "sha256:8916878516a9f2b923975068ed2e8dd478e40429e691ab9825f5a11657ab6864": {
+          "body": {
+            "by": "dax",
+            "items": [
+              {
+                "type": "message",
+                "role": "user",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "[The late result of your call call_build, task t1: build ok, 0 errors.]"
+                  }
+                ]
+              }
+            ],
+            "of": [
+              "sha256:af983b780724e6db75ba3b4005ba4cc423512e81ea405dd2080e213c0670cdf3"
+            ]
+          },
+          "parent": "sha256:af983b780724e6db75ba3b4005ba4cc423512e81ea405dd2080e213c0670cdf3",
+          "ts": "2026-12-17T09:00:09Z",
+          "type": "presentation"
+        },
+        "sha256:8c8ed07d59c54f9b73902ea91eb469db083fc92cab5ad36f568907ec26f84703": {
+          "body": {
+            "response": "resp_2"
+          },
+          "parent": "sha256:e080e0d7a362a40b3680449d16826214b351fa566d141dc47e237fcf1719a86c",
+          "ts": "2026-12-17T09:00:06Z",
+          "type": "item"
+        },
+        "sha256:8e73d9ecd3cf18841f4ba4396a2809f40767f04f86beabbb6690b93600619b84": {
+          "body": {
+            "response": "resp_3"
+          },
+          "parent": "sha256:8916878516a9f2b923975068ed2e8dd478e40429e691ab9825f5a11657ab6864",
+          "ts": "2026-12-17T09:00:10Z",
+          "type": "item"
+        },
+        "sha256:af983b780724e6db75ba3b4005ba4cc423512e81ea405dd2080e213c0670cdf3": {
+          "body": {
+            "source": {
+              "kind": "callee",
+              "ref": "call_build",
+              "task": "t1"
+            }
+          },
+          "parent": "sha256:81f57979c216170e4e07cf690f36520dc9cbfdb2554ae26cf2dba849e44049bb",
+          "ts": "2026-12-17T09:00:08Z",
+          "type": "item"
+        },
+        "sha256:ca1b9189d0cfc51aad9af3be9fa73a150aa3add68638892e35862fa66cb91eb4": {
+          "body": {
+            "by": "claudecli",
+            "items": [
+              {
+                "type": "message",
+                "role": "user",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "\u003ctask_notification task=\"t1\" status=\"completed\"\u003ebuild ok, 0 errors\u003c/task_notification\u003e"
+                  }
+                ]
+              }
+            ],
+            "of": [
+              "sha256:af983b780724e6db75ba3b4005ba4cc423512e81ea405dd2080e213c0670cdf3"
+            ]
+          },
+          "parent": "sha256:605b9783e92ce2f1ae41239f1a52ba2c258310165a29e3479e41886fc178771f",
+          "ts": "2026-12-17T09:00:12Z",
+          "type": "presentation"
+        },
+        "sha256:e080e0d7a362a40b3680449d16826214b351fa566d141dc47e237fcf1719a86c": {
+          "parent": "sha256:51c31a112731127891042e51a96bb37f0f53eefcc26f84eb188a6dbbfecbbff6",
+          "ts": "2026-12-17T09:00:05Z",
+          "type": "item"
+        },
+        "sha256:f73a278bbd4444f699c86e5e54d7c775787329074eed7cff1aef1a158f955d90": {
+          "body": {
+            "response": "resp_4"
+          },
+          "parent": "sha256:01859c7f53dec8cd4b998d40bf22dbf47c1c534ccbeab14663219a4b021ff13a",
+          "ts": "2026-12-17T09:00:14Z",
+          "type": "item"
+        }
+      },
+      "format": "agentsession/0.26",
+      "leaf": "sha256:0d0fd36d19944542f5747724e94505ab3a1f8caca1afa94eb53d809f2847883d",
+      "main": true,
+      "visible": "sha256:1053baaf6cc1da85a20e56b9165ffc50f988fa3737372a6f25ebd523e0238b24"
+    },
+    "openresponses": {
+      "payload": "openresponses/2026-04-24"
+    }
+  }
+}

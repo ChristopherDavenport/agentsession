@@ -274,6 +274,7 @@ var bodyMembers = map[string][]special{
 		{path: memberPath("copied_from", "entry"), role: roleEntry, session: "session", set: true, when: func(e Entry) bool { return e.(*ItemEntry).CopiedFrom != nil }},
 		{path: memberPath("copied_from", "session"), role: roleSession, when: func(e Entry) bool { return e.(*ItemEntry).CopiedFrom != nil }},
 		{path: memberPath("trust", "reads", "[]"), role: roleFixed, when: func(e Entry) bool { return e.(*ItemEntry).Trust != nil }},
+		closed(memberPath("item", MemberLate, "status"), LateCompleted, LateFailed, LateCancelled),
 		{path: memberPath("instructions_part", "source"), role: roleFixed, when: func(e Entry) bool {
 			p := e.(*ItemEntry).InstructionsPart
 			return p != nil && KnownLayer(p.Source)
@@ -337,6 +338,16 @@ var bodyMembers = map[string][]special{
 	TypeBranchSummary: joined(itemMembers("summary"), []special{
 		{path: memberPath("from"), role: roleEntry},
 		{path: memberPath("trust", "reads", "[]"), role: roleFixed, when: func(e Entry) bool { return e.(*BranchSummaryEntry).Trust != nil }},
+	}),
+	TypePresentation: joined(itemMembers("items", "[]"), []special{
+		// A presentation naming an entry left out has nothing in its place
+		// and is left out with it, never written with a reduced of: its
+		// items were made from that entry (RFC 0001, presentation).
+		{path: memberPath("of", "[]"), role: roleEntry},
+		// by names a program and is kept as written.
+		discriminator(memberPath("by")),
+		{path: memberPath("items", "[]", "call_id"), role: roleCallID},
+		closed(memberPath("items", "[]", MemberLate, "status"), LateCompleted, LateFailed, LateCancelled),
 	}),
 	TypeRun: {
 		{path: memberPath("pending", "[]"), role: roleCallID},
@@ -429,7 +440,8 @@ func specialsOf(e Entry) []special {
 // was left out with nothing in its place, an empty ID, for a member that
 // names one predecessor and so must name what stands in the left-out
 // entry's place (RFC 0001, Leaving entries out): a target, a from, a
-// first_kept, images' before or an omitted part's of. A leaf label's
+// first_kept, images' before, an omitted part's of or a presentation's
+// of, which a writer leaves out with the entry. A leaf label's
 // target is not refused: it names the universal root, as parent does. A
 // cancel notice's target is refused too, and a writer leaves the notice
 // out with the link it names, since nothing standing in a link's place

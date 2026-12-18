@@ -792,6 +792,10 @@ func (s *Session) prepareEntry(e Entry) (Result, error) {
 // call.
 func (s *Session) checkCallRules(e Entry, parent string) error {
 	switch v := e.(type) {
+	case *PresentationEntry:
+		if err := checkPresentationOf(v, s.path(parent)); err != nil {
+			return err
+		}
 	case *LinkEntry:
 		if v.Rel == RelSubsession && v.SpawnID != "" && v.Cancel == "" && s.spawnIDs[v.SpawnID] {
 			return fmt.Errorf("%w: %s", ErrSpawnIDRepeated, v.SpawnID)
@@ -803,6 +807,16 @@ func (s *Session) checkCallRules(e Entry, parent string) error {
 		if v.CopiedFrom != nil && v.ResponseID != "" {
 			// A copied item is no response's output in this session.
 			return fmt.Errorf("%w: a copied item names response %s", ErrBadCopiedFrom, v.ResponseID)
+		}
+		if _, late := LateOf(v.Item); late {
+			callID := v.Item.(*openresponses.FunctionCallOutput).CallID
+			for _, pe := range s.path(parent) {
+				if pi, ok := pe.(*ItemEntry); ok {
+					if _, other := LateOf(pi.Item); other && pi.Item.(*openresponses.FunctionCallOutput).CallID == callID {
+						return fmt.Errorf("%w: %s for %q", ErrLateRepeated, pi.ID, callID)
+					}
+				}
+			}
 		}
 		if out, ok := v.Item.(*openresponses.FunctionCallOutput); ok && v.CopiedFrom == nil && s.copied[out.CallID] {
 			return fmt.Errorf("%w: output of %s", ErrBadCopiedFrom, out.CallID)
@@ -1534,6 +1548,9 @@ func validateEntry(e Entry) error {
 		if v.Item == nil {
 			return errors.New("agentsession: item entry has no item")
 		}
+		if err := checkLateForm(v.Item); err != nil {
+			return err
+		}
 		if _, ok := v.Item.(*openresponses.ItemReference); ok {
 			// The format's ingress rule: an entry carries what the
 			// model saw, and a reference to the provider's store is
@@ -1542,6 +1559,10 @@ func validateEntry(e Entry) error {
 			// previous_response_id. A file carrying one still reads —
 			// this is a rule for writers, and this is the writer.
 			return errors.New("agentsession: an item entry cannot hold an item_reference: it names an item in the provider's store rather than carrying what the model saw")
+		}
+	case *PresentationEntry:
+		if err := checkPresentationForm(v); err != nil {
+			return err
 		}
 	case *CompactionEntry:
 		if v.Summary == nil {

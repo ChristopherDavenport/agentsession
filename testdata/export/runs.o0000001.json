@@ -605,7 +605,7 @@
           "type": "item"
         }
       },
-      "format": "agentsession/0.25",
+      "format": "agentsession/0.26",
       "leaf": "sha256:6f45dcf88ab8ca856b214bcdf8ce4fc02b88cff40ab66f7d33d7761248717fd5",
       "main": true,
       "records": [
@@ -613,7 +613,7 @@
         "dispatch",
         "decision"
       ],
-      "visible": "sha256:0c574973faf192807ebb08fe3a27ec98294c85d3b7e652ab59ba3c6df525a6a7"
+      "visible": "sha256:d95c457b8278e75399aabfbf2d133512d516300e2e65c23baccb69e3827d15be"
     },
     "environment": {
       "cwd": "/home/u/proj",

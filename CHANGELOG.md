@@ -5,6 +5,53 @@ All user-visible changes to this library. The format follows
 uses [Semantic Versioning](https://semver.org/); before v1.0.0 minor
 versions may break the API.
 
+## Unreleased
+
+- **Breaking (format): Format 0.26 (RFC 0001, draft 0.26).** `Format`
+  and `FormatMinor` name 0.26, so a writer raises every file it appends
+  to and a reader of 0.25 refuses it; a 0.5 to 0.25 file reads as it
+  stands and no entry hash moves. The generated fixtures, the otel
+  copies and the export goldens carry the new header.
+- **Added: `interim` and `late` on a function call output (RFC 0001,
+  item, since 0.26).** They are members of the item, the payload
+  profile's shared extension members `openresponses-experimental.interim`
+  and `.late` (`MemberInterim`, `MemberLate`), in the request the path
+  builds and under every hash the item is. `InterimOf` and `LateOf` read
+  them, tolerant of a malformed value; `MarkInterim` and `MarkLate` write
+  them; `Interim`, `Late` and the statuses `LateCompleted`, `LateFailed`
+  and `LateCancelled` are their types. A late output is an ordinary item
+  on the path under the call's `callee` trigger. It never changes the
+  state of its call: one for a call with an output is an input, one for
+  a call with none answers it. An append refuses a member where the
+  format does not define it (`ErrBadLate`) and a second late output for
+  a call on a path (`ErrLateRepeated`); `VerifyRecords` reports both and
+  a late output naming no function call before it (`ErrBadLateCall`).
+- **Added: the `presentation` record entry (RFC 0001, presentation,
+  since 0.26).** `PresentationEntry` (`TypePresentation`, `Of`,
+  `Items`, `By`; `NewPresentation`, `NewPresentationWithdrawn`) says
+  what an adapter sent to the model in place of entries on the path.
+  An absent `items` withdraws (`Withdraws`), an empty one sends nothing.
+  It contributes nothing to the context, so the request and every
+  `request_hash` are the ones the path gives. An append refuses a
+  presentation with no `by`, no entry, an entry twice or an entry that
+  is no item entry before it (`ErrBadPresentation`), and
+  `VerifyRecords` reports the same. A redactor leaves a presentation out
+  with any entry it names (`RemapRefs` refuses it with `ErrNoPlace`) and
+  keeps `by` as written.
+- **Added: `Presented`, `Session.PresentedAt`, `Session.PresentedFor`,
+  `PresentationsInForce`, `PresentationFor`.** `Presented` gives what
+  was sent: the context with the presentations in force applied, the
+  items at the place of the last entry each names, then the omit
+  setting. It is not hashed and nothing verifies against it.
+  `PresentedFor` does it for a response's request with the
+  presentations before the response. A presentation is in force until
+  a later one names any entry it names, which replaces it whole.
+- **Changed: the ATIF export.** A presentation rides on the next step
+  and the step of an entry it names carries it as `presented_by`; a
+  late output is a step of its own at its place, labelled `late_call_id`,
+  instead of an observation of its call's step. A call id repeated in an
+  old file no longer turns the second call's output into an orphan.
+
 ## v0.0.46 - 2026-12-15
 
 - **Breaking (format): Format 0.25 (RFC 0001, draft 0.25) (#319).** `Format`

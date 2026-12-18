@@ -218,6 +218,9 @@ func TestTableNamesPayloadMembers(t *testing.T) {
 	} {
 		collect(reflect.TypeOf(v))
 	}
+	// The late member is defined by the payload profile's shared
+	// extensions, a member of the item's Extra and of no type here.
+	names[MemberLate] = true
 	for typ, specials := range bodyMembers {
 		for _, sp := range specials {
 			if !sp.vocab {

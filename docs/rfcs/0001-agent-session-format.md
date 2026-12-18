@@ -1,6 +1,6 @@
 # RFC 0001: Agent Session Format
 
-Status: draft 0.25
+Status: draft 0.26
 Author: Christopher Davenport
 Discussion: to be opened against this repository, then proposed to the
 Open Responses community as a companion specification.
@@ -4022,8 +4022,7 @@ dispatches and decisions, environment, outcome and cross-session links.
 
 ## Changes since 0.25
 
-PROPOSED, not yet implemented: the library still writes and reads 0.25,
-and the Status line moves when it does. One record entry type, and a
+One record entry type, and a
 meaning on the path for two members of an output item that the payload
 profile's shared extensions define. A 0.25 file is a 0.26 file that
 holds none of them, no hash changes, and the context algorithm is

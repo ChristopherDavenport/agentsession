@@ -13,7 +13,7 @@ import (
 )
 
 // Format is the session format version this package writes.
-const Format = "agentsession/0.25"
+const Format = "agentsession/0.26"
 
 // FormatMajor is the major version of the format this package reads.
 // Any minor version of it is accepted; files are migrated in memory.
@@ -402,8 +402,11 @@ func (h *Header) fill(now time.Time) {
 // the sessions counted ([DelegatedWork]); a 0.23 file is a 0.24 file.
 // 0.25 adds an env entry's place member, the place statement beside its
 // workspace ([EnvEntry.SetPlace]); a 0.24 file is a 0.25 file that holds
-// none.
-const FormatMinor = 25
+// none. 0.26 adds the record entry type presentation
+// ([PresentationEntry]) and a meaning on a path for two members of a
+// function call output item, interim and late ([MemberInterim],
+// [MemberLate]); a 0.25 file is a 0.26 file that holds neither.
+const FormatMinor = 26
 
 // hashedMinor is the first minor whose entry ids are envelope hashes.
 // A file below it is rehashed on read.
