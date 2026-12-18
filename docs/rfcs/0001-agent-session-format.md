@@ -216,7 +216,10 @@ RFC 2119.
   a leaf so found that is itself a `leaf` label resolves to its nearest
   ancestor that is not one. The label marks the branch that is live, not
   the tip it had when marked, so a branch marked and then extended
-  resumes where it was extended to. In a store the head is the leaf, and
+  resumes where it was extended to. A late output written as a branch
+  (`item`, `late`), since 0.26, is never the leaf and is passed over by
+  every clause of this rule: a file that ends with one resumes at the
+  newest entry the rule gives among the others. In a store the head is the leaf, and
   this rule is how a projection carries a head that is not the last
   line.
 - A file whose header names a `base` opens with the prefix: every entry
@@ -657,6 +660,54 @@ One conversation item in the payload profile.
   reference points back, into this file, at an entry already written,
   so writing and verifying the file needs nothing from the peer's
   record, and the peer's record names nothing of this one.
+- `interim` MAY be on an `item` entry whose item is a
+  `function_call_output`, since 0.26: the output was written in the
+  call's turn and the call's work goes on after it, as a task's does.
+  It is an object; its `task`, when present, is the callee's ID for the
+  work, a string, as the `callee` trigger's `task` is. The output
+  answers the call as any output does and is in context: it is what
+  the model was sent in the result's place, by a harness whose provider
+  takes no output later than the call's turn. A reader that wants the
+  result reads the call's late output, below. A meaning member.
+- `late` MAY be on an `item` entry whose item is a
+  `function_call_output`, since 0.26: the item is the call's **late
+  output**, what the callee handed back after the call's turn, as the
+  callee gave it and with no framing of the harness's. It is an object:
+  `status`, one of `completed`, `failed` and `cancelled`, and `task`,
+  when present, as `interim`'s. A meaning member. The item carries
+  `trust` as the call's output would. Where a writer puts it follows
+  from the call on the path, and from nothing else:
+  - The call has no output on the path, as under a provider that lets
+    a call stay open across turns. The late output is appended under
+    the leaf like any item. It answers the call and is in context, and
+    the record of the result and the record of what was sent are one
+    entry.
+  - The call has an output on the path, its `interim` one. A writer
+    MUST NOT append the late output under the leaf, where a request
+    would hold two outputs of one call: it appends it as a branch, its `parent` the entry that
+    carries the call's output, or the base where that entry is on the
+    prefix above the base, and nothing is ever appended under it. It
+    is never the leaf (File), it has no child, and it reaches no
+    request. The input that carries the result to the model, an `item`
+    whose `source` is the call's `callee` trigger, is appended under
+    the leaf and names the late output in `parents`: the branch merged
+    back (Convergence). That input is what was sent, materialised, in
+    whatever frame the harness gave it; the late output is what it was
+    made from.
+  A late output written as a branch that no `item` names in `parents`
+  is a delivery the harness still owes the conversation, as a `queued`
+  entry with no `item` is: a writer that resumes the session appends
+  the input before its next request. A tool that checks a file reports
+  a `late` on an item that is no `function_call_output`, a late output
+  whose `call_id` names no `function_call` before it on its path, one
+  written as a branch that has a child, and an `item` whose `parents`
+  names a late output of a call other than its `callee` trigger's
+  `ref`. The form follows the call and not the provider of the day: a
+  session that moves to another provider between a call and its late
+  output writes the late output as the call's standing on the path
+  says, so the move itself writes nothing for it. What a session
+  writes when it moves to a provider that cannot take what its path
+  already holds is open (Open questions).
 - `copied_from` MAY be on an `item` entry, since 0.15: the item was not
   produced in this session but taken from the conversation of another,
   as when a run is prompted with the conversation of the session that
@@ -1935,7 +1986,9 @@ end.
   The trigger is provenance, as `from_link` is: it does not answer the
   call, which its output, written in the call's turn, did or does, and
   a reader building context or the state of a call reads nothing from
-  it. The input is never the person's words: a writer MUST NOT write
+  it. Since 0.26 the input names, in `parents`, the call's late output
+  where the writer wrote one as a branch (`item`, `late`): the result
+  itself, which the input is the sent form of. The input is never the person's words: a writer MUST NOT write
   `callee` on an input a person sent, and a reader reads a `user`
   message carrying it as composed, by the list above. A writer MUST
   NOT write `callee` without `ref`. A tool that checks a file reports
@@ -3886,6 +3939,30 @@ item as payload, ATIF's discipline about copied context and
 versioning, and adds the entries that none of them record: runs,
 dispatches and decisions, environment, outcome and cross-session links.
 
+## Changes since 0.25
+
+PROPOSED, not yet implemented: the library still writes and reads 0.25,
+and the Status line moves when it does. Two optional members of an
+`item` entry and one clause of the resume rule. A 0.25 file is a 0.26
+file that holds neither member, and no hash changes.
+
+- A call's result that arrives after the call's turn is recorded as
+  what it is, the call's output, and no longer only as the input a
+  harness framed it into. `late` marks that output; `interim` marks the
+  output a harness wrote in the call's turn to stand in its place.
+  Where the provider takes no output after the call's turn, the late
+  output is a branch off the path, and the input sent to the model
+  merges it back by naming it in `parents`. The path is still exactly
+  what was sent, and the branch is what it was made from. Where the
+  provider takes it, the late output is on the path and no `interim`
+  output was written.
+- A late output written as a branch is never the leaf, so a file whose
+  last line is one, as after a crash between it and its input, resumes
+  on the path it branched from, and the writer appends the input it
+  owes.
+- 0.23's `callee` trigger is unchanged: it is still the provenance of
+  the input, and the input now also names the late output.
+
 ## Changes since 0.24
 
 An optional member of an `env` entry, and nothing else. A 0.24 file is a
@@ -5112,5 +5189,21 @@ which the `run` entry cannot name and which 0.3 adopts beside the
   digest in the session's directory, and, since 0.16, its media type in
   the file `<hex>.type` beside it. Whether a store's projection may
   share one directory across sessions is still open.
+- What a session writes when it moves to a provider that cannot take
+  what its path holds, since 0.26: a call left open across turns, or a
+  late output on the path far from its call, sent to a provider that
+  wants every call answered in its turn. The path is append-only and
+  is what was sent, so the earlier form cannot be rewritten in place.
+  Candidates: a branch from before the first such call whose items are
+  copies in the form the new provider takes, each naming what it was
+  made from; or a member of `config` that, like `omit`, says how the
+  items it lists are sent from there on. Moving the other way needs
+  nothing: a provider that takes late outputs also takes an `interim`
+  output and an input.
+- Whether an event of a task (agenttool RFC 0002) has a true form as a
+  late output has: a provider that takes several responses to one call
+  suggests a non-final output of the call, written as a branch and
+  merged by the event's input the same way. Until it is defined an
+  event is recorded as its input alone.
 - The venue: this repository, a standalone repository, or a proposal to
   openresponses.org as a companion document.
