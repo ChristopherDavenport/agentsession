@@ -5247,16 +5247,20 @@ which the `run` entry cannot name and which 0.3 adopts beside the
   share one directory across sessions is still open.
 - What a provider's adapter did to a request after the harness built
   it, since 0.26: turns joined, items reordered or left out, text an
-  intermediary added. A `presentation` says what the harness sent,
-  and its `by` lets an adapter say what it sent in turn, as far as it
-  knows. Whether that belongs on the path, where it would enter the
-  `request_hash`, or beside the `response` it served, as a statement
-  the hash does not cover, is open, and so is what is recorded for a
-  program that makes the model call itself and shows the harness none
-  of it.
-- Whether an event of a task (agenttool RFC 0002) has a true form as a
-  late output has: an item of its own, or a non-final output of the
-  emitting call, with its frame a `presentation`. Until it is defined
-  an event is recorded as the input it was sent as.
+  intermediary added. Held: it is not on the path and no
+  `request_hash` covers it. The hash commits to what the harness
+  sent, which is what a reader can rebuild; what an adapter, or a
+  program that makes the model call itself, made of that is known
+  only as far as that layer tells, and a statement of it, when one is
+  defined, sits beside the `response` it served. A later minor may
+  bring it under a hash if a reader comes to need that.
+- The item of an event of a task or a watched source (agenttool RFC
+  0002). Held for the harness that records them: an event is
+  structured, the occurrence MCP Events defines (id, name, time,
+  data, cursor), so it is recorded as an item of an extension type
+  holding those members, under the trigger that names its producer,
+  and the frame the model read is a `presentation` of it. This
+  document defines no core item for it while the payload profile has
+  none.
 - The venue: this repository, a standalone repository, or a proposal to
   openresponses.org as a companion document.
