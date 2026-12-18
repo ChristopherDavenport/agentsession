@@ -490,14 +490,14 @@
           "type": "item"
         }
       },
-      "format": "agentsession/0.26",
+      "format": "agentsession/0.27",
       "leaf": "sha256:c5867edf1c2ad1c0a9c6e2443b641118e4848dff8020f472d0a0f24fcd8555d5",
       "records": [
         "run",
         "dispatch",
         "decision"
       ],
-      "visible": "sha256:6f6581e86f981da324565408b705a98a07c0934c1daefe5583cb517c61804abd"
+      "visible": "sha256:a102295f1d64734783d254b3e83ad40210ee623f46970d82f8a4eda31fe52177"
     },
     "openresponses": {
       "payload": "openresponses/2026-04-24"

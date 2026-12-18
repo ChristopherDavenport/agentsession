@@ -21,6 +21,11 @@ const (
 	// MemberLate names the late member: the item is the call's late
 	// output, what the callee handed back after the call's turn.
 	MemberLate = "openresponses-experimental.late"
+	// MemberIsError names the is_error member, since 0.27: the output is
+	// an error result, the tool ran and its answer says it failed. Its
+	// value is the boolean true. It is not a status: a late output of
+	// status completed may be an error result.
+	MemberIsError = "openresponses-experimental.is_error"
 )
 
 // Interim is the interim member of a function call output item (RFC
@@ -73,6 +78,13 @@ var ErrBadLateCall = errors.New("agentsession: late output names no function cal
 // that already has one on its path, and by [Session.VerifyRecords] for a
 // path that holds two: a path holds at most one late output for a call.
 var ErrLateRepeated = errors.New("agentsession: a second late output for one call on a path")
+
+// ErrBadIsError is returned by an append of an item that carries an
+// is_error member where the format does not define it: on an item that
+// is no function call output, or whose value is no boolean; and by
+// [Session.VerifyRecords] for a path that holds one (RFC 0001, item,
+// since 0.27).
+var ErrBadIsError = errors.New("agentsession: is_error member is not defined here")
 
 // extraOf returns the members of the item the payload profile does not
 // define, as they decode: a map, nil when there are none or the item is
@@ -172,6 +184,31 @@ func MarkLate(out *openresponses.FunctionCallOutput, status, task string) {
 	setExtra(out, MemberLate, m)
 }
 
+// IsErrorOf reports whether a function call output item carries the
+// is_error member true (RFC 0001, item, since 0.27): the output is an
+// error result, as MCP's isError says of a tool result. It is false for
+// an item without the member, with it false, with it in another form
+// ([Session.VerifyRecords] reports that), and for an item that is no
+// function call output.
+func IsErrorOf(item openresponses.Item) bool {
+	if _, ok := item.(*openresponses.FunctionCallOutput); !ok {
+		return false
+	}
+	v, _ := extraOf(item)[MemberIsError].(bool)
+	return v
+}
+
+// MarkError writes the is_error member, true, into out: the output is
+// an error result. It is independent of [MarkInterim] and [MarkLate]
+// and composes with them in either order. It changes out, so it is for
+// an item not yet appended.
+func MarkError(out *openresponses.FunctionCallOutput) {
+	if out.Extra == nil {
+		out.Extra = map[string]any{}
+	}
+	out.Extra[MemberIsError] = true
+}
+
 func setExtra(out *openresponses.FunctionCallOutput, name string, v map[string]any) {
 	if out.Extra == nil {
 		out.Extra = map[string]any{}
@@ -180,8 +217,17 @@ func setExtra(out *openresponses.FunctionCallOutput, name string, v map[string]a
 }
 
 // checkLateForm reports an item that carries interim or late where the
-// format does not define it, as [ErrBadLate].
+// format does not define it, as [ErrBadLate], and one that carries
+// is_error where the format does not define it, as [ErrBadIsError].
 func checkLateForm(item openresponses.Item) error {
+	if raw, held := extraOf(item)[MemberIsError]; held {
+		if _, ok := item.(*openresponses.FunctionCallOutput); !ok {
+			return fmt.Errorf("%w: %s", ErrBadIsError, MemberIsError)
+		}
+		if _, isBool := raw.(bool); !isBool {
+			return fmt.Errorf("%w: %s", ErrBadIsError, MemberIsError)
+		}
+	}
 	for _, name := range []string{MemberInterim, MemberLate} {
 		if _, held := extraOf(item)[name]; !held {
 			continue

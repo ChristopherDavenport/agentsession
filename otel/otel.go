@@ -1013,9 +1013,10 @@ func (t *tracker) output(callID string, e *agentsession.ItemEntry, ts time.Time)
 		state = "answered"
 	}
 	c.span.SetAttributes(attribute.String(AttrCallState, state))
-	if e.Failed {
+	if e.Failed || agentsession.IsErrorOf(e.Item) {
 		// The output says the tool failed, or that the harness gave the
-		// call up: the call completed, and its span reports the failure.
+		// call up, or is an error result (is_error, 0.27): the call
+		// completed, and its span reports the failure.
 		c.span.SetStatus(codes.Error, "the call failed")
 	}
 	t.spans[e.ID] = c.span.SpanContext()

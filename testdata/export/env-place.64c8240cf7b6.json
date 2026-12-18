@@ -352,10 +352,10 @@
           "type": "config"
         }
       },
-      "format": "agentsession/0.26",
+      "format": "agentsession/0.27",
       "leaf": "sha256:64c8240cf7b637abff6fa47bfd1e46b9ad72ade18980a020f7f258249511adb3",
       "main": true,
-      "visible": "sha256:ae938454a160edc55941b31b59c9e40a01b46704f5101ac1b92bf1bf11873d14"
+      "visible": "sha256:5e34884972eee8f4acc32b6f72a97a5285e908a6b97dde15dc2a8c912a8bba02"
     },
     "environment": {
       "cwd": "/work",

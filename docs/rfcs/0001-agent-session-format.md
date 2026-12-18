@@ -1,6 +1,6 @@
 # RFC 0001: Agent Session Format
 
-Status: draft 0.26
+Status: draft 0.27
 Author: Christopher Davenport
 Discussion: to be opened against this repository, then proposed to the
 Open Responses community as a companion specification.
@@ -657,9 +657,10 @@ One conversation item in the payload profile.
   reference points back, into this file, at an entry already written,
   so writing and verifying the file needs nothing from the peer's
   record, and the peer's record names nothing of this one.
-- Two members of a `function_call_output` item, defined with the
+- Members of a `function_call_output` item, defined with the
   payload profile's shared extensions (openresponses,
-  `docs/extensions.md`), have a meaning on a path, since 0.26. They
+  `docs/extensions.md`), have a meaning on a path: `interim` and
+  `late` since 0.26, `is_error` since 0.27. They
   are members of the item and not of the entry: they are in the
   request the path builds, since the layer that sends the request
   reads them, and under every hash the item is.
@@ -678,6 +679,19 @@ One conversation item in the payload profile.
     as `interim`'s. The item is the call's **late output**, what the
     callee handed back after the call's turn, as the callee gave it
     and with no framing of the harness's.
+  - `openresponses-experimental.is_error`, since 0.27, the boolean
+    `true`: the output is an **error result**, the tool ran and
+    answered and its answer says it failed, as `isError: true` on an
+    MCP tool result does. It is not a status of the work: under the
+    MCP tasks extension a task whose result is an error ends
+    `completed`, so a `late` output with `status` `completed` may
+    carry it. It applies to any `function_call_output`, written in
+    the call's turn, `interim` or `late`, in any number on a path,
+    and needs no task. A writer writes it only as `true` and leaves it
+    out otherwise; absent and `false` mean the same, and a value that
+    is no boolean is not defined. As a member of the item it is in the
+    request and under every hash the item is. It is not the entry's
+    `failed` member (0.14), which is a record member beside the item.
   A late output is appended under the leaf as any input is, with the
   `source` an input carries, the call's `callee` trigger, and it
   carries `trust` as the call's output would. Its `call_id` names a
@@ -694,7 +708,7 @@ One conversation item in the payload profile.
   entry. A late output with no `presentation` in force was sent as it
   is. A tool that checks a file reports either member on an item that
   is no `function_call_output` or in a form this document does not
-  define, a late output whose `call_id` names no `function_call`
+  define (`is_error` included, a value that is no boolean), a late output whose `call_id` names no `function_call`
   before it on its path, and a second late output for one call on a
   path.
 - `copied_from` MAY be on an `item` entry, since 0.15: the item was not
@@ -4019,6 +4033,18 @@ This RFC takes pi's tree and lifecycle model, Codex's choice of the wire
 item as payload, ATIF's discipline about copied context and
 versioning, and adds the entries that none of them record: runs,
 dispatches and decisions, environment, outcome and cross-session links.
+
+## Changes since 0.26
+
+One more member of an output item that the payload profile's shared
+extensions define. A 0.26 file is a 0.27 file that holds none, no hash
+changes, and the context algorithm is unchanged.
+
+- `openresponses-experimental.is_error` on a `function_call_output`
+  says the output is an error result, as MCP's `isError` does. It is
+  not a status: a late output may be `completed` and an error at
+  once. Writers write only `true`; a checker reports a value that is
+  no boolean.
 
 ## Changes since 0.25
 
