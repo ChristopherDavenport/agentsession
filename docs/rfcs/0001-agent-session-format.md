@@ -683,8 +683,10 @@ One conversation item in the payload profile.
     the record of the result and the record of what was sent are one
     entry.
   - The call has an output on the path, its `interim` one. A writer
-    MUST NOT append the late output under the leaf, where a request
-    would hold two outputs of one call: it appends it as a branch, its `parent` the entry that
+    MUST NOT put the late output on the path, where a request would
+    hold two outputs of one call: it appends it as a branch, which
+    does not move the leaf even where its parent is the leaf, its
+    `parent` the entry that
     carries the call's output, or the base where that entry is on the
     prefix above the base, and nothing is ever appended under it. It
     is never the leaf (File), it has no child, and it reaches no
