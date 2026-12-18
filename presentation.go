@@ -13,16 +13,6 @@ import (
 // presentation, since 0.26).
 var ErrBadPresentation = errors.New("agentsession: presentation names no maker, no item entry before it, or an entry twice")
 
-// ErrPresentationFold is returned by [Presented] for a path where
-// the presentation in force names entries on both sides of the fold: the
-// last of them, where its items would be sent, is not among the entries
-// the last compaction kept, while another named entry is. The format
-// says where a presentation's items are sent, at the last entry it
-// names, and where the compaction keeps entries from first_kept; it
-// does not say what a request holds when the two disagree, so a reader
-// reports the case and builds nothing.
-var ErrPresentationFold = errors.New("agentsession: a presentation names entries on both sides of the compaction")
-
 // presentationForce returns, for each item entry on a path that a
 // presentation in force names, the presentation. A presentation is in
 // force from its place until the next one that names any entry it
@@ -161,9 +151,7 @@ func Presented(path []Entry) (Context, error) {
 	if err != nil {
 		return Context{}, err
 	}
-	if err := ctx.present(path); err != nil {
-		return Context{}, err
-	}
+	ctx.present(path)
 	if !ctx.Settings.Omit.IsZero() {
 		ctx.leaveOut(path)
 		ctx.replaceParts(path)
@@ -188,8 +176,11 @@ func (s *Session) PresentedAt(id string) (Context, error) {
 // entry with the ID: the context of the request as [Session.RequestContext]
 // finds it, the path to the response with the response's own output
 // items removed, presented with the presentations before the response on
-// its path, which is all the path to it holds. A presentation written
-// later changes nothing here.
+// its path, which is all the path to it holds. One written between the
+// response's output items and its entry applies to it; one written after
+// the response entry is read as made for the next request and changes
+// nothing here, and nothing in the file can tell otherwise (RFC 0001,
+// presentation).
 func (s *Session) PresentedFor(id string) (Context, error) {
 	e, ok := s.Entry(id)
 	if !ok {
@@ -232,13 +223,15 @@ func withoutOutputs(path []Entry, resp *ResponseEntry) []Entry {
 // presentation's items are contributed at the place of the last entry
 // it names, which is the last in path order. A presentation none of
 // whose entries was selected, because the compaction folded them,
-// contributes nothing; one whose last entry was not selected while
-// another was is [ErrPresentationFold]. What the entries it replaced
-// held is kept in c.named, for the omit setting.
-func (c *Context) present(path []Entry) error {
+// contributes nothing. The items a pinned copy of a presented entry
+// holds, and a compaction's summary, are the compaction's own and are
+// sent as they are (RFC 0001, presentation, leaves open what stands in
+// a pinned copy's place). What the entries it replaced held is kept in
+// c.named, for the omit setting.
+func (c *Context) present(path []Entry) {
 	force := presentationForce(path)
 	if len(force) == 0 {
-		return nil
+		return
 	}
 	at := make(map[string]int, len(path))
 	for i, e := range path {
@@ -273,11 +266,11 @@ func (c *Context) present(path []Entry) error {
 				sel = append(sel, ie)
 			}
 		}
-		if lastID == "" {
+		// The entries a compaction keeps are a suffix of the path, so the
+		// last named entry is kept whenever any is; one wholly folded
+		// has nothing to stand in the place of.
+		if lastID == "" || len(sel) == 0 {
 			continue
-		}
-		if len(sel) > 0 && selected[lastID] == nil {
-			return fmt.Errorf("%w: %s sends its items at %s, which the compaction folded", ErrPresentationFold, p.ID, lastID)
 		}
 		last[p] = lastID
 		named[p] = sel
@@ -302,5 +295,4 @@ func (c *Context) present(path []Entry) error {
 	}
 	c.Items, c.ItemEntries = items, entries
 	c.named = named
-	return nil
 }

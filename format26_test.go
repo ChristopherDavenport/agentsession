@@ -100,8 +100,9 @@ const lateFrame1 = "[The late result of your call call_build, task t1: build ok,
 // 0001, item and presentation, since 0.26): a call answered in its turn
 // by an interim output, a turn that goes on, the call's late output on
 // the path under the callee trigger, the presentation that says it was
-// sent as a user message, and the response that was sent it, whose
-// request_hash is that of the request with the presentation applied.
+// sent as a user message, and the response that was sent it. The
+// request_hash is that of the request the path builds, which holds the
+// true late output: no hash covers a presentation.
 func lateResultFixture(t *testing.T) *Session {
 	t.Helper()
 	r := newLateRun(t, "01995b2a-0000-7000-8000-0000000000f1")
@@ -129,8 +130,9 @@ func lateRepresentedFixture(t *testing.T) *Session {
 }
 
 // TestLateFixtures reads the 0.26 fixtures: each verifies, every
-// response's request_hash holds with the presentation in force before
-// it, and the late output is on the path, an input.
+// response's request_hash holds for the request the path builds, which
+// holds the true late output whatever presentations are in force, and
+// the late output is on the path, an input.
 func TestLateFixtures(t *testing.T) {
 	for _, name := range []string{"late-result", "late-represented"} {
 		checkBuilt(t, name)
@@ -907,4 +909,160 @@ func lateOutput2(callID string) *ItemEntry {
 	e := NewItemEntry(out)
 	e.Source = NewCalleeTrigger(callID, "t1")
 	return e
+}
+
+// TestPresentationsInForceTogether: presentations of disjoint entry sets
+// are in force together, each at the place of the last entry it names.
+func TestPresentationsInForceTogether(t *testing.T) {
+	s, must, _ := fixtureSession(t, Header{ID: "01995b2a-0000-7000-8000-0000000000f5"}, "2026-12-17T09:00:00Z")
+	msg := func(text string) string { return must(NewItemEntry(openresponses.UserText(text))) }
+	a, b, c, d := msg("a"), msg("b"), msg("c"), msg("d")
+	p1 := must(NewPresentation("claudecli", []string{a, c}, asMessage("X")))
+	p2 := must(NewPresentation("dax", []string{b, d}, asMessage("Y")))
+	in := PresentationsInForce(s.Path(s.Leaf()))
+	if len(in) != 2 || in[0].ID != p1 || in[1].ID != p2 {
+		t.Fatalf("in force = %v", in)
+	}
+	if got := requestTexts(t, s, s.Leaf()); strings.Join(got, "|") != "X|Y" {
+		t.Errorf("sent = %v, want X at c's place and Y at d's", got)
+	}
+}
+
+// TestPresentedForPlacement: a presentation written between a response's
+// output items and its entry applies to that response, and one written
+// after the response entry is read as made for the next.
+func TestPresentedForPlacement(t *testing.T) {
+	s, must, _ := fixtureSession(t, Header{ID: "01995b2a-0000-7000-8000-0000000000f6"}, "2026-12-17T09:00:00Z")
+	answer := func(resp, text string) {
+		e := NewItemEntry(openresponses.AssistantText(text))
+		e.ResponseID = resp
+		must(e)
+	}
+	respond := func(resp string) string {
+		return must(&ResponseEntry{ResponseID: resp, Model: "gpt-5", Status: openresponses.ResponseStatusCompleted})
+	}
+	u1 := must(NewItemEntry(openresponses.UserText("u1")))
+	answer("r1", "a1")
+	must(NewPresentation("claudecli", []string{u1}, asMessage("P1"))) // between the output and its response
+	r1 := respond("r1")
+	u2 := must(NewItemEntry(openresponses.UserText("u2")))
+	answer("r2", "a2")
+	r2 := respond("r2")
+	must(NewPresentation("claudecli", []string{u2}, asMessage("P2"))) // after r2's entry
+	must(NewItemEntry(openresponses.UserText("u3")))
+	answer("r3", "a3")
+	r3 := respond("r3")
+	sent := func(id string) string {
+		ctx, err := s.PresentedFor(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.Join(texts(ctx.Items), "|")
+	}
+	if got := sent(r1); got != "P1" {
+		t.Errorf("r1 = %q, want P1: the presentation written before its entry applies", got)
+	}
+	if got := sent(r2); got != "P1|a1|u2" {
+		t.Errorf("r2 = %q: P2 was written after r2's entry and is not in its request", got)
+	}
+	if got := sent(r3); got != "P1|a1|P2|a2|u3" {
+		t.Errorf("r3 = %q, want P2 applied to the next request", got)
+	}
+}
+
+// TestPinnedCopyOfPresentedEntry: what is sent in place of a pinned copy
+// of a presented item is open in the RFC; the library sends the pinned
+// copy as it is, and the presented entry, folded, contributes nothing.
+func TestPinnedCopyOfPresentedEntry(t *testing.T) {
+	r := newLateRun(t, "01995b2a-0000-7000-8000-0000000000f7")
+	r.appendLate()
+	r.must(NewPresentation("claudecli", []string{r.late}, asMessage(lateFrame1)))
+	goOn := r.must(NewItemEntry(openresponses.UserText("go on")))
+	r.must(&CompactionEntry{
+		FirstKept: goOn,
+		Summary:   openresponses.UserText("SUMMARY"),
+		Pinned:    openresponses.Items{lateOutput().Item},
+		Config:    Settings{Model: "gpt-5"},
+	})
+	got := strings.Join(requestTexts(t, r.s, r.s.Leaf()), "|")
+	if got != "SUMMARY|output:build ok, 0 errors|go on" {
+		t.Errorf("sent = %s, want the pinned copy as it is", got)
+	}
+	if len(PresentationsInForce(r.s.Path(r.s.Leaf()))) != 1 {
+		t.Error("the fold ended the presentation")
+	}
+}
+
+// TestPresentationNamesPrefixEntry: in a fork, a presentation may name
+// an entry on the prefix above the base.
+func TestPresentationNamesPrefixEntry(t *testing.T) {
+	r := newLateRun(t, "01995b2a-0000-7000-8000-0000000000f8")
+	r.appendLate()
+	fork, err := Fork(r.s, r.s.Leaf(), Header{ID: "01995b2a-0000-7000-8000-0000000000f9", CWD: "/work"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !fork.Prefix(r.late) {
+		t.Fatal("the late output is not on the prefix")
+	}
+	if _, err := fork.Append(NewPresentation("claudecli", []string{r.late}, asMessage(lateFrame1))); err != nil {
+		t.Fatalf("a presentation of a prefix entry: %v", err)
+	}
+	if err := fork.VerifyRecords(fork.Leaf()); err != nil {
+		t.Errorf("VerifyRecords: %v", err)
+	}
+	if got := requestTexts(t, fork, fork.Leaf()); !strings.Contains(strings.Join(got, "|"), lateFrame1) || strings.Contains(strings.Join(got, "|"), "output:build ok") {
+		t.Errorf("sent = %v", got)
+	}
+}
+
+// TestPresentationRedaction: a presentation naming an entry a redactor
+// leaves out is left out with it, never written with a reduced of; one
+// whose entries are kept has them re-pointed, its items redacted as any
+// item is and its by kept as written.
+func TestPresentationRedaction(t *testing.T) {
+	p := NewPresentation("claudecli", []string{"o-late", "o-other"}, asMessage("secret frame"))
+	p.ID, p.Parent = "o-p", "o-late"
+	keep := func(_, id string) (string, bool) { return "n-" + id[2:], true }
+	got, err := RemapRefs(p, Remap{Entry: keep})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if of := got.Entry.(*PresentationEntry).Of; len(of) != 2 || of[0] != "n-late" || of[1] != "n-other" {
+		t.Errorf("of = %v", of)
+	}
+	// One of its entries left out: the presentation has no place.
+	gone := func(_, id string) (string, bool) {
+		if id == "o-other" {
+			return "", true
+		}
+		return keep("", id)
+	}
+	if _, err := RemapRefs(p, Remap{Entry: gone}); !errors.Is(err, ErrNoPlace) {
+		t.Errorf("an entry left out: %v, want ErrNoPlace", err)
+	}
+	// Its items are redacted as items are; by is kept.
+	out, err := RewriteStrings(p, func(s string) string { return strings.ReplaceAll(s, "secret", "[X]") })
+	if err != nil {
+		t.Fatal(err)
+	}
+	rp := out.(*PresentationEntry)
+	if texts(rp.Items)[0] != "[X] frame" || rp.By != "claudecli" {
+		t.Errorf("rewritten items %v, by %q", texts(rp.Items), rp.By)
+	}
+	by := NewPresentation("secret-adapter", []string{"o-late"}, nil)
+	by.ID = "o-p2"
+	if out, err := RewriteStrings(by, func(s string) string { return strings.ReplaceAll(s, "secret", "[X]") }); err != nil || out.(*PresentationEntry).By != "secret-adapter" {
+		t.Errorf("by rewritten: %v, %v", out, err)
+	}
+	// A late output's status and the late member stay on a redacted output.
+	l := lateOutput()
+	l.ID = "o-l"
+	rl, err := RewriteStrings(l, func(s string) string { return strings.ReplaceAll(s, "ok", "[X]") })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if late, ok := LateOf(rl.(*ItemEntry).Item); !ok || late.Status != LateCompleted {
+		t.Errorf("late after redaction: %+v, %v", late, ok)
+	}
 }

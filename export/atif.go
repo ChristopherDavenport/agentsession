@@ -545,7 +545,7 @@ func (b *builder) entry(e agentsession.Entry) error {
 			b.addPendingList("config_extensions", copyUnknown(map[string]any{"entry_id": v.ID}, v.Unknown))
 		}
 	case *agentsession.PresentationEntry:
-		// A context entry that sends nothing at its own place: its
+		// A record entry that sends nothing at its own place: its
 		// record rides on the next step, and the steps of the entries it
 		// names carry it beside the true item.
 		b.addPendingList("presentations", presentationRecord(v))

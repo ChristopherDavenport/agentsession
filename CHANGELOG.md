@@ -12,18 +12,20 @@ versions may break the API.
   to and a reader of 0.25 refuses it; a 0.5 to 0.25 file reads as it
   stands and no entry hash moves. The generated fixtures, the otel
   copies and the export goldens carry the new header.
-- **Added: `interim` and `late` on a function call output's entry (RFC
-  0001, item, since 0.26).** `ItemEntry.Interim` (`Interim{Task}`)
-  marks an output written in its call's turn while the work goes on;
-  `ItemEntry.Late` (`Late{Status, Task}`, statuses `LateCompleted`,
-  `LateFailed`, `LateCancelled`) marks the call's late output, as the
-  callee gave it, an ordinary item on the path under the call's
-  `callee` trigger. A member on another item, or in another form, is
-  kept as written; an append refuses it (`ErrBadLate`). A late output
-  never changes the state of its call: one for a call with an output
-  is an input, one for a call with none answers it. `VerifyRecords`
-  reports a late output naming no function call before it
-  (`ErrBadLateCall`).
+- **Added: `interim` and `late` on a function call output (RFC 0001,
+  item, since 0.26).** They are members of the item, the payload
+  profile's shared extension members `openresponses-experimental.interim`
+  and `.late` (`MemberInterim`, `MemberLate`), in the request the path
+  builds and under every hash the item is. `InterimOf` and `LateOf` read
+  them, tolerant of a malformed value; `MarkInterim` and `MarkLate` write
+  them; `Interim`, `Late` and the statuses `LateCompleted`, `LateFailed`
+  and `LateCancelled` are their types. A late output is an ordinary item
+  on the path under the call's `callee` trigger. It never changes the
+  state of its call: one for a call with an output is an input, one for
+  a call with none answers it. An append refuses a member where the
+  format does not define it (`ErrBadLate`) and a second late output for
+  a call on a path (`ErrLateRepeated`); `VerifyRecords` reports both and
+  a late output naming no function call before it (`ErrBadLateCall`).
 - **Added: the `presentation` record entry (RFC 0001, presentation,
   since 0.26).** `PresentationEntry` (`TypePresentation`, `Of`,
   `Items`, `By`; `NewPresentation`, `NewPresentationWithdrawn`) says
@@ -33,7 +35,9 @@ versions may break the API.
   `request_hash` are the ones the path gives. An append refuses a
   presentation with no `by`, no entry, an entry twice or an entry that
   is no item entry before it (`ErrBadPresentation`), and
-  `VerifyRecords` reports the same.
+  `VerifyRecords` reports the same. A redactor leaves a presentation out
+  with any entry it names (`RemapRefs` refuses it with `ErrNoPlace`) and
+  keeps `by` as written.
 - **Added: `Presented`, `Session.PresentedAt`, `Session.PresentedFor`,
   `PresentationsInForce`, `PresentationFor`.** `Presented` gives what
   was sent: the context with the presentations in force applied, the
@@ -44,9 +48,9 @@ versions may break the API.
   a later one names any entry it names, which replaces it whole.
 - **Changed: the ATIF export.** A presentation rides on the next step
   and the step of an entry it names carries it as `presented_by`; a
-  second output of a call, its late output, is a step of its own at its
-  place instead of an observation of its call's step. `interim` and
-  `late` are carried in the step's extra. A redactor keeps all of it.
+  late output is a step of its own at its place, labelled `late_call_id`,
+  instead of an observation of its call's step. A call id repeated in an
+  old file no longer turns the second call's output into an orphan.
 
 ## v0.0.46 - 2026-12-15
 
