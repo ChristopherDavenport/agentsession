@@ -528,10 +528,10 @@
           "type": "item"
         }
       },
-      "format": "agentsession/0.25",
+      "format": "agentsession/0.26",
       "leaf": "sha256:aaffa5e6bdb35b0cd90deb3ed2be8da1419db3fa80675b1daffedad0ea70b7a3",
       "main": true,
-      "visible": "sha256:98972a2f65169864372d137e25d742713f89d4774f042c378f1f9c3de1ad3791"
+      "visible": "sha256:125fff25787395e960d617ccfd1e2f6da8da7819e0aa68f96e8a36dacf937e64"
     },
     "openresponses": {
       "payload": "openresponses/2026-04-24"

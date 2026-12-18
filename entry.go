@@ -27,6 +27,7 @@ const (
 	TypeConfig        = "config"
 	TypeCompaction    = "compaction"
 	TypeBranchSummary = "branch_summary"
+	TypePresentation  = "presentation"
 	TypeLabel         = "label"
 	TypeInfo          = "info"
 	TypeEnv           = "env"
@@ -1450,6 +1451,59 @@ type BranchSummaryEntry struct {
 // EntryType returns "branch_summary".
 func (*BranchSummaryEntry) EntryType() string { return TypeBranchSummary }
 
+// PresentationEntry records, since format 0.26, how an adapter sent
+// entries of the path to the model where that was not as they are: it
+// names item entries before it and holds the items sent in their place.
+// It is a record entry, as a dispatch is: it is on the path and
+// contributes nothing to the context the algorithm builds, so the
+// request and its request_hash hold the items as the path holds them.
+// What was sent is the request with the presentations in force applied
+// on top ([Presented]; RFC 0001, presentation). Of names the entries;
+// the items are sent in order at the place of the last of them, and
+// those entries are sent nothing at their own. A presentation is in
+// force until a later one names any entry it names, which replaces it
+// whole ([PresentationsInForce]).
+type PresentationEntry struct {
+	EntryBase `json:"-"`
+	// Of is a non-empty list of IDs, each an item entry before this
+	// entry on its path, none twice.
+	Of []string `json:"of"`
+	// Items are the items sent in place of the items of the entries Of
+	// names. The distinction between absent and empty is the format's:
+	// a nil Items is absent, a withdrawal, and the entries are sent as
+	// they are from there on; a non-nil Items, an empty one included,
+	// is the list sent, and an empty list sends nothing for them.
+	Items openresponses.Items `json:"items"`
+	// By names the maker, a non-empty string: the issuer slug of the
+	// adapter that presented, such as "claudecli", or the harness. An
+	// append refuses an entry with none; a file that holds one is
+	// reported by [Session.VerifyRecords].
+	By string `json:"by"`
+}
+
+// EntryType returns "presentation".
+func (*PresentationEntry) EntryType() string { return TypePresentation }
+
+// Withdraws reports whether the presentation is a withdrawal: it holds
+// no items member, so the entries it names are sent as they are.
+func (e *PresentationEntry) Withdraws() bool { return e.Items == nil }
+
+// NewPresentation builds a presentation, made by by, of the item
+// entries with the IDs of: the items are what was sent in place of their
+// items, in order, at the place of the last of them. A non-nil empty
+// items sends nothing for them; a nil items is a withdrawal, see
+// [NewPresentationWithdrawn].
+func NewPresentation(by string, of []string, items openresponses.Items) *PresentationEntry {
+	return &PresentationEntry{By: by, Of: of, Items: items}
+}
+
+// NewPresentationWithdrawn builds a presentation with no items member:
+// the entries are sent as they are from there on, and any presentation
+// naming one of them no longer applies.
+func NewPresentationWithdrawn(by string, of ...string) *PresentationEntry {
+	return &PresentationEntry{By: by, Of: of}
+}
+
 // LeafLabel is the reserved label that makes the leaf durable. A label
 // entry carrying it names the branch the next append should continue,
 // not a fixed entry to pin the leaf at: [Session.Append] keeps the leaf
@@ -2465,6 +2519,7 @@ var coreEntries = map[string]func() memberDecoder{
 	TypeConfig:        func() memberDecoder { return &ConfigEntry{} },
 	TypeCompaction:    func() memberDecoder { return &CompactionEntry{} },
 	TypeBranchSummary: func() memberDecoder { return &BranchSummaryEntry{} },
+	TypePresentation:  func() memberDecoder { return &PresentationEntry{} },
 	TypeRun:           func() memberDecoder { return &RunEntry{} },
 	TypeDispatch:      func() memberDecoder { return &DispatchEntry{} },
 	TypeDecision:      func() memberDecoder { return &DecisionEntry{} },
@@ -2678,6 +2733,7 @@ var (
 	configKeys        = jsonx.Keys[ConfigEntry]()
 	compactionKeys    = jsonx.Keys[CompactionEntry]()
 	branchSummaryKeys = jsonx.Keys[BranchSummaryEntry]()
+	presentationKeys  = jsonx.Keys[PresentationEntry]()
 	labelKeys         = jsonx.Keys[LabelEntry]()
 	infoKeys          = jsonx.Keys[InfoEntry]()
 	envKeys           = jsonx.Keys[EnvEntry]()
@@ -3028,6 +3084,89 @@ func (e *BranchSummaryEntry) decodeMembers(data []byte, all map[string]json.RawM
 	return nil
 }
 
+// MarshalJSON emits the entry as one JSON object. A nil Items is left
+// out; a non-nil one, an empty list included, is written.
+func (e *PresentationEntry) MarshalJSON() ([]byte, error) {
+	if _, dup := e.Unknown["items"]; dup {
+		return nil, errors.New("agentsession: presentation entry has items both typed and unknown")
+	}
+	var items *openresponses.Items
+	if e.Items != nil {
+		items = &e.Items
+	}
+	return marshalEntry(TypePresentation, &e.EntryBase, struct {
+		Of    []string             `json:"of"`
+		Items *openresponses.Items `json:"items,omitempty"`
+		By    string               `json:"by,omitempty"`
+	}{e.Of, items, e.By})
+}
+
+// checkPresentationForm refuses the forms a writer may not write: no
+// entry named, an empty ID, an entry named twice. A reader takes them
+// as written, and the checker reports them.
+func checkPresentationForm(e *PresentationEntry) error {
+	if e.By == "" {
+		return fmt.Errorf("%w: by names no maker", ErrBadPresentation)
+	}
+	if len(e.Of) == 0 {
+		return fmt.Errorf("%w: of names no entry", ErrBadPresentation)
+	}
+	seen := make(map[string]bool, len(e.Of))
+	for _, id := range e.Of {
+		if id == "" {
+			return fmt.Errorf("%w: of names an empty id", ErrBadPresentation)
+		}
+		if seen[id] {
+			return fmt.Errorf("%w: of names %s twice", ErrBadPresentation, id)
+		}
+		seen[id] = true
+	}
+	return nil
+}
+
+// UnmarshalJSON decodes the entry.
+func (e *PresentationEntry) UnmarshalJSON(data []byte) error {
+	all, err := splitMembers(data)
+	if err != nil {
+		return err
+	}
+	return finishDecode(e, data, all)
+}
+
+// decodeMembers follows branch_summary: a member the entry needs that
+// is missing, or in a form the entry cannot hold, fails the entry. Of
+// is required; the forms a writer may not write (empty, a repeated id)
+// are read and reported by the checker.
+func (e *PresentationEntry) decodeMembers(data []byte, all map[string]json.RawMessage) error {
+	var aux struct {
+		Of    []string        `json:"of"`
+		Items json.RawMessage `json:"items"`
+		By    string          `json:"by"`
+	}
+	if err := unmarshalEntry(data, all, &e.EntryBase, &aux, presentationKeys); err != nil {
+		return err
+	}
+	if raw, ok := all["of"]; !ok || isNull(raw) {
+		return errors.New("of is required")
+	}
+	e.Of, e.By, e.Items = aux.Of, aux.By, nil
+	if len(aux.Items) > 0 && !isNull(aux.Items) {
+		var raws []json.RawMessage
+		if err := json.Unmarshal(aux.Items, &raws); err != nil {
+			return fmt.Errorf("items: %w", err)
+		}
+		e.Items = make(openresponses.Items, 0, len(raws))
+		for _, raw := range raws {
+			item, err := openresponses.UnmarshalItem(raw)
+			if err != nil {
+				return fmt.Errorf("items: %w", err)
+			}
+			e.Items = append(e.Items, item)
+		}
+	}
+	return nil
+}
+
 // MarshalJSON emits the entry as one JSON object. An empty Target is
 // written null: a leaf label on the universal root.
 func (e *LabelEntry) MarshalJSON() ([]byte, error) {
@@ -3298,6 +3437,7 @@ var (
 	_ Entry = (*ConfigEntry)(nil)
 	_ Entry = (*CompactionEntry)(nil)
 	_ Entry = (*BranchSummaryEntry)(nil)
+	_ Entry = (*PresentationEntry)(nil)
 	_ Entry = (*LabelEntry)(nil)
 	_ Entry = (*InfoEntry)(nil)
 	_ Entry = (*EnvEntry)(nil)

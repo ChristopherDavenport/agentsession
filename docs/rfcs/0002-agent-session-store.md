@@ -138,7 +138,8 @@ over the body, and the entry's `id` over the envelope, which carries the
 content hash. A store checks an `id` from an envelope and a content hash
 without the body, and holds the two as separate objects. The `parent`
 member names an entry by hash, and so do `parents`, `target`,
-`first_kept`, `from`, `queued_from` and `from_link` wherever RFC 0001
+`first_kept`, `from`, `queued_from`, `from_link` and a `presentation`'s
+`of` wherever RFC 0001
 has them name an entry, and `copied_from`'s `entry`, which names an
 entry of another session.
 
@@ -159,7 +160,8 @@ entry of another session.
   MUST refuse an entry whose `id` carries another.
 - A store MUST NOT accept an entry whose `parent` it does not hold. No
   other reference is a condition of acceptance: `parents`, `target`,
-  `first_kept`, `from`, `queued_from`, `from_link` and `copied_from`'s
+  `first_kept`, `from`, `queued_from`, `from_link`, a `presentation`'s
+  `of` and `copied_from`'s
   `entry` are the writer's to place, as RFC 0001 says, and a store MAY
   report one it cannot resolve; a store does not check `copied_from`'s
   `entry`, which names an entry of another session.

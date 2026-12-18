@@ -481,7 +481,7 @@
           "type": "item"
         }
       },
-      "format": "agentsession/0.25",
+      "format": "agentsession/0.26",
       "leaf": "sha256:08044d1f94662b07c714d9566fec2bc79fc3d7503f16c0e9d4dce1a22bdd87be",
       "main": true,
       "redacted": true,
@@ -493,7 +493,7 @@
         "profile": "test/v1",
         "session": "01995b2a-0000-7000-8000-000000000001"
       },
-      "visible": "sha256:612a658b2e8752b9d513d486028bc32b7eb6c3d359f99830dcc926f65efff36f"
+      "visible": "sha256:0b730073c11f0fb36a6b460a396c7c3c84024e021a527580185164aee1e0e01c"
     },
     "openresponses": {
       "payload": "openresponses/2026-04-24"

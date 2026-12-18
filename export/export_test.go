@@ -118,7 +118,7 @@ func TestATIFGolden(t *testing.T) {
 		"empty-resume", "bad-resume", "handback", "bad-handback", "omit", "omit-absent", "bad-omit", "omit-folded", "bad-handback-folded", "judged", "peer",
 		"refold", "no-response-id", "withdrawn", "late-report", "placeholders",
 		"copied", "copied-answer", "delivered", "returned", "trust", "instruction-layers", "instruction-trust", "instruction-layers-list", "queued-members", "requested-fold", "continued-parts",
-		"env-place"} {
+		"env-place", "late-result", "late-represented"} {
 		t.Run(name, func(t *testing.T) {
 			s := loadFixture(t, name)
 			n := 0

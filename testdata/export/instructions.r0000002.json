@@ -348,10 +348,10 @@
           "type": "item"
         }
       },
-      "format": "agentsession/0.25",
+      "format": "agentsession/0.26",
       "leaf": "sha256:28c49598d9ef28f4d6dc435e5308722661bf1a96c13dc18694c7cc3c7d8a3ccd",
       "main": true,
-      "visible": "sha256:46ecd45f5eecf0e0695992ac98d9d13fa8f317e08be23dbcfce0d85f412a08ae"
+      "visible": "sha256:8f6a52da46e24e70be5eefd6c238d7749ec7e0e10126b14b1bd93609a929dae9"
     },
     "openresponses": {
       "payload": "openresponses/2026-04-24"

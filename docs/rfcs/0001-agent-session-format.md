@@ -1,6 +1,6 @@
 # RFC 0001: Agent Session Format
 
-Status: draft 0.25
+Status: draft 0.26
 Author: Christopher Davenport
 Discussion: to be opened against this repository, then proposed to the
 Open Responses community as a companion specification.
@@ -411,7 +411,7 @@ verifies without the bodies, which is what lets a store hold or send
 history it does not hold in full, and a body is held once however many
 entries name it, which RFC 0002 builds on. Wherever this document has a
 member name an entry — `parent`, `parents`, `target`, `first_kept`,
-`from`, `queued_from`, `from_link`, `omit`'s `items`, `outputs`' `items`,
+`from`, `queued_from`, `from_link`, a `presentation`'s `of`, `omit`'s `items`, `outputs`' `items`,
 a `groups` element's `items` and `images`' `before` in a `config` and in a compaction's checkpoint, `instructions_omitted`'s `of` beside a positive
 `keep` and no `id`, where alone it is defined, and `copied_from`'s
 entry, naming an entry of the session its session member names — it
@@ -535,7 +535,7 @@ a branch merged back, several workers joined at once.
 
 Context entries: `item`, `response`, `config`, `compaction`,
 `branch_summary`. Record entries: `run`, `dispatch`, `result`, `decision`,
-`queued`, `label`, `info`, `env`, `outcome`, `link`, `custom`. A record entry
+`queued`, `presentation`, `label`, `info`, `env`, `outcome`, `link`, `custom`. A record entry
 contributes nothing to context; the context algorithm below is the
 normative statement.
 
@@ -657,6 +657,46 @@ One conversation item in the payload profile.
   reference points back, into this file, at an entry already written,
   so writing and verifying the file needs nothing from the peer's
   record, and the peer's record names nothing of this one.
+- Two members of a `function_call_output` item, defined with the
+  payload profile's shared extensions (openresponses,
+  `docs/extensions.md`), have a meaning on a path, since 0.26. They
+  are members of the item and not of the entry: they are in the
+  request the path builds, since the layer that sends the request
+  reads them, and under every hash the item is.
+  - `openresponses-experimental.interim`, an object whose `task`,
+    when present, is the callee's ID for the work, a string, as the
+    `callee` trigger's `task` is: the output was written in the call's
+    turn and the call's work goes on after it, as a task's does. The
+    output is the call's output in every respect: it answers the call,
+    and it is what the tool returned in that turn. A reader that
+    wants the result of the work reads the call's late output. An
+    `interim` output with no late output after it on a path says the
+    result had not arrived when the path ended; whether it was lost a
+    reader learns elsewhere, if at all.
+  - `openresponses-experimental.late`, an object: `status`, one of
+    `completed`, `failed` and `cancelled`, and `task`, when present,
+    as `interim`'s. The item is the call's **late output**, what the
+    callee handed back after the call's turn, as the callee gave it
+    and with no framing of the harness's.
+  A late output is appended under the leaf as any input is, with the
+  `source` an input carries, the call's `callee` trigger, and it
+  carries `trust` as the call's output would. Its `call_id` names a
+  `function_call` before it on its path, and a path holds at most one
+  late output for a call. It does not change the state of a call
+  answered before it: a call with an output before the late one was
+  answered by that output, and stays so; a call with none, left open
+  across turns, is answered by the late output as by any output. The
+  entry is the record of what the call returned. How it was sent to
+  the model is not the entry's to say: most providers take one output
+  for a call, in the call's turn, so the adapter of such a provider
+  sends a late output after an `interim` one as something else, and
+  the harness records what it sent as a `presentation` naming the
+  entry. A late output with no `presentation` in force was sent as it
+  is. A tool that checks a file reports either member on an item that
+  is no `function_call_output` or in a form this document does not
+  define, a late output whose `call_id` names no `function_call`
+  before it on its path, and a second late output for one call on a
+  path.
 - `copied_from` MAY be on an `item` entry, since 0.15: the item was not
   produced in this session but taken from the conversation of another,
   as when a run is prompted with the conversation of the session that
@@ -1359,6 +1399,91 @@ left. `summary` is an item that enters context. `trust` MAY be on a
 `branch_summary`, since 0.15, as on a `compaction`: the trust of the
 path `from` names, since the summary was made from that branch.
 
+### `presentation`
+
+What was sent to the model in place of entries on the path, where
+that is not the entries as they are. Since 0.26.
+
+```json
+{"type":"presentation","id":"…","parent":"…","ts":"…",
+ "of":["late-output-entry-id"],
+ "items":[{"type":"message","role":"user","content":[…]}],
+ "by":"claudecli"}
+```
+
+The path holds what happened, and the request the context algorithm
+builds from it is the request the harness made: a call, what it
+returned, what arrived, each as the item it is. What reaches a model
+can differ, because of what its provider takes: one output for a
+call, in the call's turn, so a late output goes as a message in a
+frame. The layer that makes that change, a provider's adapter as a
+rule, says what it sent, and the harness records the statement as a
+`presentation`. The path keeps the item, the record keeps the form,
+and a later statement about the same entries, as when the session
+moves to another provider, replaces the earlier one from there on and
+erases nothing before it.
+
+- `of` is a non-empty list of ids, each an `item` entry before this
+  entry on its path, one on the prefix above a base included, as a
+  session that moves provider after a fork needs. A writer MUST NOT
+  name an entry twice. The entries need not be of one kind or
+  adjacent; that what is sent makes a request the provider takes is
+  its maker's to see to.
+- `items` is a list of items, sent in place of the items of the
+  entries `of` names, at the place of the one of them that is last
+  on the path, whatever its place in the list. An empty list
+  says nothing was sent for them. A `presentation` without `items`
+  withdraws: the entries are sent as they are from there on.
+- `by` names what made the presentation, a non-empty string: the
+  issuer of the adapter that sent the items, as it stamps its own
+  items, or the harness's name where the harness made the change
+  itself.
+- A `presentation` is **in force** from its place on a path to the
+  next `presentation` on that path that names any entry it names,
+  which replaces it whole.
+- It is a record entry. It contributes nothing to the context
+  algorithm, and no `request_hash` covers it: the hash commits to the
+  request the harness made, which a reader rebuilds from the path
+  alone. What was sent is that request with the presentations in
+  force applied: an `item` entry one names contributes nothing at its
+  own place, and the presentation's `items` stand at the place of the
+  last entry it names. A reader rebuilds it for a `response` with the
+  presentations before that response on its path, so a writer MUST
+  write a `presentation` before the `response` entry of the first
+  request it was made for: after that response's output items is
+  before it, and a recorder that learns of the presentation with the
+  response holds both before it writes either. One written after
+  that entry is read as made for the next request, and nothing in the
+  file can tell. An `omit` in force is applied to `item` entries as
+  ever, and a presentation whose every named entry is left out sends
+  nothing.
+- A harness hands the presentations in force back to the layer that
+  made them, with each later request, so an entry once presented is
+  presented the same way until a new statement says otherwise. That
+  is the harness's and the adapter's contract and not this
+  document's; this document says only what the record holds.
+- A presentation is a statement, and as true as its maker's
+  knowledge. An adapter that makes the model call itself says what it
+  sent. One that hands the request to a program that makes the call,
+  and may add to it, says what it handed over; what that program
+  added is recorded only if it tells.
+- The items of a `presentation` are made from the entries it names
+  and its maker's own framing. They carry no trust of their own.
+- It lies in a run as any record entry does, and makes no segment of
+  one non-empty.
+- A redactor that leaves out an entry a `presentation` names leaves
+  the presentation out with it, since its `items` were made from that
+  entry; it redacts the `items` of one it keeps as it redacts any
+  item, and keeps `by` as written. A writer puts nothing in `by` but
+  the name of a program.
+- A presentation reaches `item` entries. A compaction's `summary` and
+  `pinned` items are the compaction's own, and what is sent in the
+  place of a pinned copy of a presented item is open (Open
+  questions).
+- A tool that checks a file reports a `presentation` whose `of` names
+  an entry that is not an `item` entry before it on its path, or names
+  one twice, and one with no `by`.
+
 ### `run`
 
 Why a run started and how it ended. Two entries per run, paired by
@@ -1392,7 +1517,7 @@ Why a run started and how it ended. Two entries per run, paired by
   before it did, a refusal by a subscriber to the run's start and a
   kill among the causes, and `resume` records what it meant to do,
   which such a segment cannot contradict. Record entries (`link`,
-  `custom`, `env`, `info`, `label`, `outcome`, `queued`) do not make a
+  `custom`, `env`, `info`, `label`, `outcome`, `presentation`, `queued`) do not make a
   segment the shape of `input`: a writer that resumes may replay a
   child's link onto a new branch, or a hook may annotate the run,
   before the run takes its call up. A `resume` over a segment that adds
@@ -1932,10 +2057,15 @@ end.
   remote callee's input also carries `from_link`, naming the call's
   `peer` link; a local one, a process the harness itself ran, has no
   link, and the kind is what tells a reader that `ref` names a call.
-  The trigger is provenance, as `from_link` is: it does not answer the
-  call, which its output, written in the call's turn, did or does, and
-  a reader building context or the state of a call reads nothing from
-  it. The input is never the person's words: a writer MUST NOT write
+  The trigger is provenance, as `from_link` is, and answers nothing
+  itself: a call is answered by its first output on the path, which is
+  the entry carrying this trigger only where the call was left open
+  until its late output (`item`), and a reader building context or
+  the state of a call reads nothing from the trigger. Since 0.26 a writer records the result itself as the input, the
+  call's late output (`item`), with this trigger as its
+  `source`, and the form a provider's adapter sent it in as a
+  `presentation` of that entry; a writer of an earlier minor wrote only the sent form, a
+  message, under the trigger. The input is never the person's words: a writer MUST NOT write
   `callee` on an input a person sent, and a reader reads a `user`
   message carrying it as composed, by the list above. A writer MUST
   NOT write `callee` without `ref`. A tool that checks a file reports
@@ -2585,8 +2715,8 @@ list as follows.
 4. An entry contributes an item if it is `item`, or `branch_summary`,
    or a `compaction` selected in step 3, which contributes its
    `summary` and each of its `pinned` items. Every record entry (`run`,
-   `dispatch`, `result`, `decision`, `queued`, `label`, `info`, `env`,
-   `outcome`, `link`, `custom`) and every unknown extension
+   `dispatch`, `result`, `decision`, `queued`, `presentation`, `label`,
+   `info`, `env`, `outcome`, `link`, `custom`) and every unknown extension
    contributes nothing. A `queued` entry holds an item and is not in
    context: the input enters when it is appended as an `item`. An
    `item` entry that the `omit` in force at the end of the path leaves
@@ -2596,6 +2726,10 @@ list as follows.
    reaches, as their placeholders, among the items of `item` entries
    that remain, as the section on items left out defines; the entries
    keep what they hold, and a reader reports which items it sent so.
+   A `presentation` entry, since 0.26, is a record entry and changes
+   nothing here: the request this algorithm builds holds each item as
+   its entry does, and what was sent in an item's place is rebuilt on
+   top of it, as the `presentation` section says.
 5. The canonical request is settings plus the item list, encoded as the
    payload profile's request with `store: false` and no
    `previous_response_id`. Its hash is `request_hash`.
@@ -3886,6 +4020,35 @@ item as payload, ATIF's discipline about copied context and
 versioning, and adds the entries that none of them record: runs,
 dispatches and decisions, environment, outcome and cross-session links.
 
+## Changes since 0.25
+
+One record entry type, and a
+meaning on the path for two members of an output item that the payload
+profile's shared extensions define. A 0.25 file is a 0.26 file that
+holds none of them, no hash changes, and the context algorithm is
+unchanged.
+
+- The path holds what happened, and what was sent in its place is
+  said beside it. Until 0.26, where a provider could not take a thing
+  as it was, the harness put the form it could take on the path, and
+  the record held only that. `presentation` is a record entry that
+  names `item` entries before it and holds the items sent in their
+  place, with who sent them. It is outside every `request_hash`: the
+  hash is of the request the harness made, and a reader applies the
+  presentations in force to it to get what was sent.
+- A call's result that arrives after the call's turn is recorded as
+  what it is, the call's output, on the path. The item's
+  `openresponses-experimental.late` marks that output, with how the
+  work ended; `openresponses-experimental.interim` marks the output
+  the tool returned in the call's turn while the work went on. The
+  adapter of a provider that takes no second output for a call sends
+  the late output as an input and says so, and the harness records
+  the presentation. Until 0.26 that input alone was recorded, under
+  0.23's `callee` trigger, which is now the late output's `source`.
+- A session that moves to another provider is presented again by the
+  new adapter where it takes things otherwise. The earlier
+  presentation stays where it is.
+
 ## Changes since 0.24
 
 An optional member of an `env` entry, and nothing else. A 0.24 file is a
@@ -5112,5 +5275,27 @@ which the `run` entry cannot name and which 0.3 adopts beside the
   digest in the session's directory, and, since 0.16, its media type in
   the file `<hex>.type` beside it. Whether a store's projection may
   share one directory across sessions is still open.
+- What is recorded when a compaction pins a copy of an item a
+  `presentation` was in force for, since 0.26. The copy is the
+  compaction's and no `presentation` can name it, so an adapter that
+  cannot take it presents it again with nothing to record the
+  statement against. A `presentation` that may name a compaction and
+  a position among its `pinned`, or a rule that a pinned copy of a
+  presented item holds the presented form, would close it.
+- How much of what an adapter does to a request a `presentation`
+  should say, since 0.26. It is defined for items sent in place of
+  others. Turns joined, items reordered or left out, and text a
+  program between the adapter and the model adds are not items in
+  place of items; whether they are said as presentations, in another
+  record, or not at all is open. None of it is under a hash, and a
+  later minor may bring it under one if a reader comes to need that.
+- The item of an event of a task or a watched source (agenttool RFC
+  0002). Held for the harness that records them: an event is
+  structured, the occurrence MCP Events defines (id, name, time,
+  data, cursor), so it is recorded as an item of an extension type
+  holding those members, under the trigger that names its producer,
+  and the frame the model read is a `presentation` of it. This
+  document defines no core item for it while the payload profile has
+  none.
 - The venue: this repository, a standalone repository, or a proposal to
   openresponses.org as a companion document.

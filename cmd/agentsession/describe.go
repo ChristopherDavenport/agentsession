@@ -109,6 +109,14 @@ func describeEntry(e agentsession.Entry, full bool) string {
 		return s
 	case *agentsession.BranchSummaryEntry:
 		return "from " + shortID(v.From) + "; " + describeItem(v.Summary)
+	case *agentsession.PresentationEntry:
+		switch {
+		case v.Withdraws():
+			return fmt.Sprintf("withdraws %d", len(v.Of))
+		case len(v.Items) == 0:
+			return fmt.Sprintf("%d sent as nothing", len(v.Of))
+		}
+		return fmt.Sprintf("%d sent as %d item(s)", len(v.Of), len(v.Items))
 	case *agentsession.LabelEntry:
 		if v.Label == nil {
 			return shortID(v.Target) + " cleared"

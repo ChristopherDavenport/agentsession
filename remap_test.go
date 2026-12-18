@@ -618,7 +618,8 @@ var rfcNames = func() map[string][]rfcMember {
 		"items":                omit,
 		"config":               append(append([]rfcMember{}, omit[:1]...), of...),
 		"instructions_omitted": of,
-		"of":                   of,
+		"of":                   append(append([]rfcMember{}, of...), rfcMember{TypePresentation, "of/[]", roleEntry}),
+		"presentation":         {{TypePresentation, "of/[]", roleEntry}},
 		"keep":                 of,  // of beside a positive keep
 		"id":                   nil, // "names it by id", "and no id"
 		"base":                 {{"header", "base", roleEntry}},

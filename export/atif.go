@@ -169,6 +169,20 @@ func ToATIF(t Trajectory, opts Options) (*atif.Trajectory, error) {
 			b.sent[ie.ID] = t.Context.Items[i]
 		}
 	}
+	// The presentations in force along the whole path, which a step for
+	// a presented entry names (RFC 0001, presentation, since 0.26).
+	pathEntries := t.Path
+	if pathEntries == nil {
+		pathEntries = t.Context.Entries
+	}
+	for _, p := range agentsession.PresentationsInForce(pathEntries) {
+		if b.presented == nil {
+			b.presented = map[string]*agentsession.PresentationEntry{}
+		}
+		for _, id := range p.Of {
+			b.presented[id] = p
+		}
+	}
 	b.side = newSidecars(t.Header, opts.Blobs)
 	b.doc = &atif.Trajectory{
 		SchemaVersion: atif.SchemaVersion,
@@ -278,6 +292,13 @@ type builder struct {
 	// replaced is the placeholders the request at the leaf sends for
 	// each item entry's item, by entry ID, as ExtraReplaced writes them.
 	replaced map[string][]any
+	// presented is the presentation in force at the leaf that names each
+	// item entry it names: the step for such an entry carries the true
+	// item, and the presentation says what was sent in its place.
+	presented map[string]*agentsession.PresentationEntry
+	// answered is the calls whose step has had its output, reset when a
+	// later call with the same ID gets a step.
+	answered map[string]bool
 	// sent is the item the request at the leaf sends for each entry it
 	// sends with a placeholder, by entry ID.
 	sent map[string]openresponses.Item
@@ -458,7 +479,8 @@ func (b *builder) setAgentDefaults() {
 				b.settings = b.settings.Apply(v)
 				continue
 			case *agentsession.EnvEntry, *agentsession.InfoEntry, *agentsession.LabelEntry, *agentsession.CustomEntry,
-				*agentsession.RunEntry, *agentsession.DispatchEntry, *agentsession.DecisionEntry, *agentsession.ResultEntry:
+				*agentsession.RunEntry, *agentsession.DispatchEntry, *agentsession.DecisionEntry, *agentsession.ResultEntry,
+				*agentsession.PresentationEntry:
 				continue
 			}
 			break
@@ -522,6 +544,11 @@ func (b *builder) entry(e agentsession.Entry) error {
 		if len(v.Unknown) > 0 {
 			b.addPendingList("config_extensions", copyUnknown(map[string]any{"entry_id": v.ID}, v.Unknown))
 		}
+	case *agentsession.PresentationEntry:
+		// A record entry that sends nothing at its own place: its
+		// record rides on the next step, and the steps of the entries it
+		// names carry it beside the true item.
+		b.addPendingList("presentations", presentationRecord(v))
 	case *agentsession.CompactionEntry:
 		b.flushGroup(nil)
 		text := itemText(v.Summary)
@@ -769,6 +796,16 @@ func (b *builder) item(e *agentsession.ItemEntry) error {
 		if b.outputs == nil {
 			b.outputs = map[string]bool{}
 		}
+		// A second output of a call, its late output (0.26), is a step
+		// of its own at its place on the path: attached to its call's
+		// step it would move before the items between them. The first
+		// output of each call made, one id repeated in an old file
+		// included, goes to the call's step.
+		answered := b.answered[v.CallID]
+		if b.answered == nil {
+			b.answered = map[string]bool{}
+		}
+		b.answered[v.CallID] = true
 		b.outputs[v.CallID] = true
 		if len(e.Parents) > 0 {
 			// Where the answer came from, which the subsession
@@ -776,7 +813,7 @@ func (b *builder) item(e *agentsession.ItemEntry) error {
 			b.callFrom[v.CallID] = e.Parents
 		}
 		idx, ok := b.callStep[v.CallID]
-		if ok && b.doc.Steps[idx].Source == atif.SourceAgent {
+		if ok && !answered && b.doc.Steps[idx].Source == atif.SourceAgent {
 			step := &b.doc.Steps[idx]
 			if step.Observation == nil {
 				step.Observation = &atif.Observation{}
@@ -794,15 +831,21 @@ func (b *builder) item(e *agentsession.ItemEntry) error {
 			b.stepFrom[idx] = append(b.stepFrom[idx], e)
 			return nil
 		}
-		// An output without its call in this path: a system step so the
-		// document still validates.
+		// An output that is not the first of its call's step: a system
+		// step so the document still validates. A late output is
+		// labelled as what it is and not as an orphan.
+		_, isLate := agentsession.LateOf(v)
 		step := atif.Step{
 			Source:      atif.SourceSystem,
 			Message:     atif.Text(""),
 			Observation: &atif.Observation{Results: []atif.ObservationResult{{Content: outputContent(v.Output, b.side)}}},
 			Extra:       b.itemExtra(e),
 		}
-		step.Extra["orphan_call_id"] = v.CallID
+		if isLate && ok {
+			step.Extra["late_call_id"] = v.CallID
+		} else {
+			step.Extra["orphan_call_id"] = v.CallID
+		}
 		if taken {
 			step.IsCopiedContext = atif.Ptr(true)
 		}
@@ -868,6 +911,11 @@ func (b *builder) itemExtra(e *agentsession.ItemEntry) map[string]any {
 	} else if e.InstructionsLayers != nil {
 		// Several, as written: a list in the message's order (0.18).
 		agentSessionExtra(extra)["instructions_part"] = e.InstructionsLayers
+	}
+	if p := b.presented[e.ID]; p != nil {
+		// The step holds the item as it happened; what was sent in its
+		// place, or that nothing was, is the presentation's.
+		agentSessionExtra(extra)["presented_by"] = presentationRecord(p)
 	}
 	if r := b.replaced[e.ID]; len(r) > 0 {
 		agentSessionExtra(extra)[ExtraReplaced] = r
@@ -1128,6 +1176,7 @@ func (b *builder) flushGroupItems(g *agentGroup, resp *agentsession.ResponseEntr
 		}
 		if fc, ok := e.Item.(*openresponses.FunctionCall); ok {
 			b.callStep[fc.CallID] = idx
+			delete(b.answered, fc.CallID)
 		}
 	}
 }
@@ -2328,4 +2377,22 @@ func Items(doc *atif.Trajectory) (openresponses.Items, error) {
 		return nil, ErrNoRawItems
 	}
 	return items, nil
+}
+
+// presentationRecord is a presentation as a step's extra holds it: its
+// entry, the entries it names, who made it and the items sent, raw. A
+// withdrawal has no items member and an empty presentation an empty one.
+func presentationRecord(p *agentsession.PresentationEntry) map[string]any {
+	rec := map[string]any{"entry_id": p.ID, "of": p.Of}
+	if p.By != "" {
+		rec["by"] = p.By
+	}
+	if p.Items != nil {
+		items := make([]any, 0, len(p.Items))
+		for _, it := range p.Items {
+			items = append(items, rawItem(it))
+		}
+		rec["items"] = items
+	}
+	return copyUnknown(rec, p.Unknown)
 }

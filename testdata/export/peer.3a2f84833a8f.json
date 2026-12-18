@@ -285,13 +285,13 @@
           "type": "link"
         }
       },
-      "format": "agentsession/0.25",
+      "format": "agentsession/0.26",
       "leaf": "sha256:3a2f84833a8fca655bca29f629b381d5648fce9120dc8a30fa21ccd8a51eddba",
       "main": true,
       "records": [
         "dispatch"
       ],
-      "visible": "sha256:052499e340ea658ec6da1e61b01eda92c25916c8a6d3a93a892148d1df1ccbb6"
+      "visible": "sha256:f1c25c7f4cad8da4d1518ffd10af9c9d0b900ec78a3626b8bbf018d0860ad93f"
     },
     "links": [
       {
