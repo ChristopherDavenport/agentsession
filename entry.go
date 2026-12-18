@@ -1501,15 +1501,18 @@ type BranchSummaryEntry struct {
 // EntryType returns "branch_summary".
 func (*BranchSummaryEntry) EntryType() string { return TypeBranchSummary }
 
-// PresentationEntry records, since format 0.26, how entries on the path
-// were sent to the model where that is not as they are: it names item
-// entries before it and holds the items sent in their place. It is in
-// context as a config entry is: it contributes no item at its own place
-// and decides what the entries it names contribute (RFC 0001,
-// presentation). Of names the entries; the items are sent in order at
-// the place of the last of them, and those entries contribute nothing at
-// their own. A presentation is in force until a later one names any
-// entry it names, which replaces it whole ([PresentationsInForce]).
+// PresentationEntry records, since format 0.26, how an adapter sent
+// entries of the path to the model where that was not as they are: it
+// names item entries before it and holds the items sent in their place.
+// It is a record entry, as a dispatch is: it is on the path and
+// contributes nothing to the context the algorithm builds, so the
+// request and its request_hash hold the items as the path holds them.
+// What was sent is the request with the presentations in force applied
+// on top ([Presented]; RFC 0001, presentation). Of names the entries;
+// the items are sent in order at the place of the last of them, and
+// those entries are sent nothing at their own. A presentation is in
+// force until a later one names any entry it names, which replaces it
+// whole ([PresentationsInForce]).
 type PresentationEntry struct {
 	EntryBase `json:"-"`
 	// Of is a non-empty list of IDs, each an item entry before this
@@ -1521,9 +1524,11 @@ type PresentationEntry struct {
 	// they are from there on; a non-nil Items, an empty one included,
 	// is the list sent, and an empty list sends nothing for them.
 	Items openresponses.Items `json:"items"`
-	// By optionally names what made the presentation, in the writer's
-	// own terms.
-	By string `json:"by,omitempty"`
+	// By names the maker, a non-empty string: the issuer slug of the
+	// adapter that presented, such as "claudecli", or the harness. An
+	// append refuses an entry with none; a file that holds one is
+	// reported by [Session.VerifyRecords].
+	By string `json:"by"`
 }
 
 // EntryType returns "presentation".
@@ -1533,20 +1538,20 @@ func (*PresentationEntry) EntryType() string { return TypePresentation }
 // no items member, so the entries it names are sent as they are.
 func (e *PresentationEntry) Withdraws() bool { return e.Items == nil }
 
-// NewPresentation builds a presentation of the item entries with the
-// IDs of: the items are what was sent in place of their items, in
-// order, at the place of the last of them. A non-nil empty items sends
-// nothing for them; a nil items is a withdrawal, see
+// NewPresentation builds a presentation, made by by, of the item
+// entries with the IDs of: the items are what was sent in place of their
+// items, in order, at the place of the last of them. A non-nil empty
+// items sends nothing for them; a nil items is a withdrawal, see
 // [NewPresentationWithdrawn].
-func NewPresentation(of []string, items openresponses.Items) *PresentationEntry {
-	return &PresentationEntry{Of: of, Items: items}
+func NewPresentation(by string, of []string, items openresponses.Items) *PresentationEntry {
+	return &PresentationEntry{By: by, Of: of, Items: items}
 }
 
 // NewPresentationWithdrawn builds a presentation with no items member:
 // the entries are sent as they are from there on, and any presentation
 // naming one of them no longer applies.
-func NewPresentationWithdrawn(of ...string) *PresentationEntry {
-	return &PresentationEntry{Of: of}
+func NewPresentationWithdrawn(by string, of ...string) *PresentationEntry {
+	return &PresentationEntry{By: by, Of: of}
 }
 
 // LeafLabel is the reserved label that makes the leaf durable. A label
@@ -3168,6 +3173,9 @@ func (e *PresentationEntry) MarshalJSON() ([]byte, error) {
 // entry named, an empty ID, an entry named twice. A reader takes them
 // as written, and the checker reports them.
 func checkPresentationForm(e *PresentationEntry) error {
+	if e.By == "" {
+		return fmt.Errorf("%w: by names no maker", ErrBadPresentation)
+	}
 	if len(e.Of) == 0 {
 		return fmt.Errorf("%w: of names no entry", ErrBadPresentation)
 	}

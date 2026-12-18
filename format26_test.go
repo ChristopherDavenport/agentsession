@@ -105,9 +105,7 @@ func lateResultFixture(t *testing.T) *Session {
 	t.Helper()
 	r := newLateRun(t, "01995b2a-0000-7000-8000-0000000000f1")
 	r.appendLate()
-	p := NewPresentation([]string{r.late}, asMessage(lateFrame1))
-	p.By = "dax"
-	r.must(p)
+	r.must(NewPresentation("dax", []string{r.late}, asMessage(lateFrame1)))
 	r.say("resp_3", "The build passed.")
 	return r.s
 }
@@ -121,13 +119,9 @@ func lateRepresentedFixture(t *testing.T) *Session {
 	t.Helper()
 	r := newLateRun(t, "01995b2a-0000-7000-8000-0000000000f2")
 	r.appendLate()
-	p := NewPresentation([]string{r.late}, asMessage(lateFrame1))
-	p.By = "dax"
-	r.must(p)
+	r.must(NewPresentation("dax", []string{r.late}, asMessage(lateFrame1)))
 	r.say("resp_3", "The build passed.")
-	again := NewPresentation([]string{r.late}, asMessage("<task_notification task=\"t1\" status=\"completed\">build ok, 0 errors</task_notification>"))
-	again.By = "claude-cli"
-	r.must(again)
+	r.must(NewPresentation("claudecli", []string{r.late}, asMessage("<task_notification task=\"t1\" status=\"completed\">build ok, 0 errors</task_notification>")))
 	r.must(NewItemEntry(openresponses.UserText("Now run the tests.")))
 	r.say("resp_4", "Running them.")
 	return r.s
@@ -333,9 +327,11 @@ func texts(items openresponses.Items) []string {
 	return out
 }
 
+// requestTexts is what was sent at the entry: the request with the
+// presentations in force applied.
 func requestTexts(t *testing.T, s *Session, id string) []string {
 	t.Helper()
-	ctx, err := s.ContextAt(id)
+	ctx, err := s.PresentedAt(id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -439,15 +435,19 @@ func TestPresentationChecks(t *testing.T) {
 		"unknown":      {"sha256:nope"},
 		"one good one": {r.late, r.cfg},
 	} {
-		if _, err := r.s.Append(NewPresentation(of, asMessage("x"))); !errors.Is(err, ErrBadPresentation) {
+		if _, err := r.s.Append(NewPresentation("claudecli", of, asMessage("x"))); !errors.Is(err, ErrBadPresentation) {
 			t.Errorf("%s: Append = %v, want ErrBadPresentation", name, err)
 		}
 	}
+	// No maker: a presentation says by whom.
+	if _, err := r.s.Append(NewPresentation("", []string{r.late}, asMessage("x"))); !errors.Is(err, ErrBadPresentation) {
+		t.Errorf("no by: Append = %v", err)
+	}
 	// An entry written after it is no entry before it.
-	p := NewPresentation([]string{r.late}, asMessage("x"))
+	p := NewPresentation("claudecli", []string{r.late}, asMessage("x"))
 	pid := r.must(p)
 	later := r.must(NewItemEntry(openresponses.UserText("later")))
-	if _, err := r.s.Append(NewPresentation([]string{later}, nil)); err != nil {
+	if _, err := r.s.Append(NewPresentation("claudecli", []string{later}, nil)); err != nil {
 		t.Errorf("a withdrawal of a later entry: %v", err)
 	}
 	if err := r.s.VerifyRecords(r.s.Leaf()); err != nil {
@@ -457,8 +457,8 @@ func TestPresentationChecks(t *testing.T) {
 
 	for name, body := range map[string]string{
 		"names nothing":      `"type":"presentation","of":[]`,
-		"names twice":        `"type":"presentation","of":["a","a"]`,
-		"names nothing real": `"type":"presentation","of":["nope"],"items":[]`,
+		"names twice":        `"type":"presentation","by":"x","of":["a","a"]`,
+		"names nothing real": `"type":"presentation","by":"x","of":["nope"],"items":[]`,
 	} {
 		in, _ := hashedLines(t, Format, `"type":"item","item":{"type":"message","role":"user","content":[{"type":"input_text","text":"x"}]}`, body)
 		s, err := Read(strings.NewReader(in))
@@ -487,11 +487,11 @@ func TestPresentationInForce(t *testing.T) {
 	msg := func(text string) string { return must(NewItemEntry(openresponses.UserText(text))) }
 	a, b := msg("a"), msg("b")
 	msg("c")
-	p1 := must(NewPresentation([]string{a, b}, asMessage("X")))
+	p1 := must(NewPresentation("claudecli", []string{a, b}, asMessage("X")))
 	if got := requestTexts(t, s, s.Leaf()); strings.Join(got, "|") != "X|c" {
 		t.Errorf("both named, sent at the last: %v", got)
 	}
-	p2 := must(NewPresentation([]string{b}, asMessage("Y")))
+	p2 := must(NewPresentation("claudecli", []string{b}, asMessage("Y")))
 	path := s.Path(s.Leaf())
 	in := PresentationsInForce(path)
 	if len(in) != 1 || in[0].ID != p2 {
@@ -514,11 +514,11 @@ func TestPresentationInForce(t *testing.T) {
 		t.Errorf("at the first presentation: %v", got)
 	}
 	// An empty list sends nothing, a withdrawal sends the entries.
-	must(NewPresentation([]string{b}, openresponses.Items{}))
+	must(NewPresentation("claudecli", []string{b}, openresponses.Items{}))
 	if got := requestTexts(t, s, s.Leaf()); strings.Join(got, "|") != "a|c" {
 		t.Errorf("an empty presentation: %v", got)
 	}
-	must(NewPresentationWithdrawn(b))
+	must(NewPresentationWithdrawn("claudecli", b))
 	if got := requestTexts(t, s, s.Leaf()); strings.Join(got, "|") != "a|b|c" {
 		t.Errorf("after the withdrawal: %v", got)
 	}
@@ -545,14 +545,14 @@ func TestLateRequest(t *testing.T) {
 	if strings.Join(got, "|") != want {
 		t.Errorf("without a presentation: %v", got)
 	}
-	r.must(NewPresentation([]string{r.late}, asMessage(lateFrame1)))
+	r.must(NewPresentation("claudecli", []string{r.late}, asMessage(lateFrame1)))
 	r.must(NewItemEntry(openresponses.UserText("go on")))
 	got = requestTexts(t, r.s, r.s.Leaf())
 	want = "Start the build and carry on.|call:call_build|output:Started as task t1; its result follows.|The build runs; nothing else is open.|" + lateFrame1 + "|go on"
 	if strings.Join(got, "|") != want {
 		t.Errorf("with the presentation: %v", got)
 	}
-	ctx, _ := r.s.ContextAt(r.s.Leaf())
+	ctx, _ := r.s.PresentedAt(r.s.Leaf())
 	for i, e := range ctx.ItemEntries {
 		if _, ok := e.(*PresentationEntry); ok != (i == 4) {
 			t.Errorf("slot %d is a %T", i, e)
@@ -584,7 +584,7 @@ func TestPresentationAcrossCompaction(t *testing.T) {
 	} {
 		r := newLateRun(t, "01995b2a-0000-7000-8000-0000000000e8")
 		r.appendLate()
-		r.must(NewPresentation([]string{r.late}, asMessage(lateFrame1)))
+		r.must(NewPresentation("claudecli", []string{r.late}, asMessage(lateFrame1)))
 		goOn := r.must(NewItemEntry(openresponses.UserText("go on")))
 		var first string
 		switch tt.keepFrom {
@@ -618,13 +618,13 @@ func TestPresentationAndOmit(t *testing.T) {
 	build := func(t *testing.T, omit string) (*lateRun, Context) {
 		r := newLateRun(t, "01995b2a-0000-7000-8000-0000000000e9")
 		r.appendLate()
-		r.must(NewPresentation([]string{r.late}, asMessage(lateFrame1)))
+		r.must(NewPresentation("claudecli", []string{r.late}, asMessage(lateFrame1)))
 		var o Omit
 		if err := json.Unmarshal([]byte(strings.ReplaceAll(strings.ReplaceAll(omit, "LATE", r.late), "INTERIM", r.interim)), &o); err != nil {
 			t.Fatal(err)
 		}
 		r.must(&ConfigEntry{Omit: &o})
-		ctx, err := r.s.ContextAt(r.s.Leaf())
+		ctx, err := r.s.PresentedAt(r.s.Leaf())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -656,37 +656,70 @@ func TestPresentationAndOmit(t *testing.T) {
 	}
 }
 
-// TestPresentationRequestOfResponse: a response's request is built with
-// the presentations before it on the path, so the one written later
-// changes no earlier request, and both hashes verify.
+// TestPresentationRequestOfResponse: the request a response was built
+// from, and its hash, hold the true late output and are the same with
+// the presentation entries and without them; what was sent for each
+// response is the request with the presentations before it applied, so
+// the later one changes nothing earlier.
 func TestPresentationRequestOfResponse(t *testing.T) {
 	s := lateRepresentedFixture(t)
-	var resp []string
+	var resp []*ResponseEntry
 	for _, e := range s.Entries() {
 		if r, ok := e.(*ResponseEntry); ok && (r.ResponseID == "resp_3" || r.ResponseID == "resp_4") {
-			resp = append(resp, r.ID)
+			resp = append(resp, r)
 		}
 	}
 	if len(resp) != 2 {
 		t.Fatalf("%d responses", len(resp))
 	}
+	for _, r := range resp {
+		ctx, err := s.RequestContext(r.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Join(texts(ctx.Items), "|"); !strings.Contains(got, "output:build ok, 0 errors") || strings.Contains(got, "task_notification") || strings.Contains(got, "The late result") {
+			t.Errorf("request of %s = %s, want the true late output and no presentation", r.ResponseID, got)
+		}
+		if err := s.Verify(r.ID); err != nil {
+			t.Errorf("Verify %s: %v", r.ResponseID, err)
+		}
+		// The built request is unchanged by presentations: compare it
+		// with the context of the path whose presentations are cut out.
+		path := s.Path(r.ID)
+		var without []Entry
+		for _, e := range path[:len(path)-1] {
+			if e.EntryType() != TypePresentation {
+				without = append(without, e)
+			}
+		}
+		bareCtx, err := requestContextAt(without, r, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		h1, _ := contextHash(ctx)
+		h2, _ := contextHash(bareCtx)
+		if h1 != h2 || h1 != r.RequestHash {
+			t.Errorf("%s: hash with %s, without %s, recorded %s", r.ResponseID, h1, h2, r.RequestHash)
+		}
+	}
 	m1 := lateFrame1
 	m2 := "<task_notification task=\"t1\" status=\"completed\">build ok, 0 errors</task_notification>"
-	has := func(id, want, not string) {
-		ctx, err := s.RequestContext(id)
+	for i, want := range []struct{ in, notIn string }{{m1, m2}, {m2, m1}} {
+		ctx, err := s.PresentedFor(resp[i].ID)
 		if err != nil {
 			t.Fatal(err)
 		}
 		all := strings.Join(texts(ctx.Items), "|")
-		if !strings.Contains(all, want) || strings.Contains(all, not) {
-			t.Errorf("request of %s = %s, want %q and not %q", id, all, want, not)
-		}
-		if err := s.Verify(id); err != nil {
-			t.Errorf("Verify %s: %v", id, err)
+		if !strings.Contains(all, want.in) || strings.Contains(all, want.notIn) || strings.Contains(all, "output:build ok") {
+			t.Errorf("sent for %s = %s, want %q and not %q", resp[i].ResponseID, all, want.in, want.notIn)
 		}
 	}
-	has(resp[0], m1, m2)
-	has(resp[1], m2, m1)
+	if _, err := s.PresentedFor("nope"); !errors.Is(err, ErrNoEntry) {
+		t.Errorf("PresentedFor unknown: %v", err)
+	}
+	if _, err := s.PresentedFor(s.Entries()[0].Base().ID); err == nil {
+		t.Error("PresentedFor a non-response")
+	}
 }
 
 // TestPresentationTrust: presentation items carry no trust, and the
@@ -696,7 +729,7 @@ func TestPresentationTrust(t *testing.T) {
 	late := lateOutput()
 	late.Trust = &Trust{Reads: []string{"web"}}
 	r.late = r.must(late)
-	r.must(NewPresentation([]string{r.late}, asMessage(lateFrame1)))
+	r.must(NewPresentation("claudecli", []string{r.late}, asMessage(lateFrame1)))
 	ctx, err := r.s.ContextAt(r.s.Leaf())
 	if err != nil {
 		t.Fatal(err)
@@ -710,7 +743,7 @@ func TestPresentationTrust(t *testing.T) {
 	// With the late output carrying none, a presentation adds none.
 	r2 := newLateRun(t, "01995b2a-0000-7000-8000-0000000000eb")
 	r2.appendLate()
-	r2.must(NewPresentation([]string{r2.late}, asMessage(lateFrame1)))
+	r2.must(NewPresentation("claudecli", []string{r2.late}, asMessage(lateFrame1)))
 	if ctx, _ := r2.s.ContextAt(r2.s.Leaf()); ctx.Trust != nil {
 		t.Errorf("trust = %+v, want none", ctx.Trust)
 	}

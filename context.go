@@ -1270,9 +1270,6 @@ func buildContext(path []Entry, omit bool) (Context, error) {
 		}
 	}
 	ctx.Settings = settings
-	if err := ctx.present(path); err != nil {
-		return Context{}, err
-	}
 	if omit && !settings.Omit.IsZero() {
 		ctx.leaveOut(path)
 		ctx.replaceParts(path)
@@ -1865,7 +1862,7 @@ func (s *Session) ContextHash(id string) (string, error) {
 // leaf's compaction would select them.
 func contributes(e Entry) bool {
 	switch e.EntryType() {
-	case TypeItem, TypeConfig, TypeCompaction, TypeBranchSummary, TypePresentation:
+	case TypeItem, TypeConfig, TypeCompaction, TypeBranchSummary:
 		return true
 	}
 	return false
@@ -1927,9 +1924,6 @@ func contextContentHash(e Entry, at, types map[string]string) (string, error) {
 		if raw, ok := body["instructions_parts"]; ok {
 			body["instructions_parts"] = withoutPartTrust(raw)
 		}
-	case TypePresentation:
-		// Which program made it reaches no request (0.26).
-		delete(body, "by")
 	case TypeBranchSummary:
 		delete(body, "from")
 		if e.(*BranchSummaryEntry).Trust != nil {

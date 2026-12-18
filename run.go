@@ -711,7 +711,7 @@ func ComputeSource(r *Run) string {
 func (r *Run) Empty() bool {
 	for _, e := range r.Segment {
 		switch e.(type) {
-		case *ItemEntry, *ConfigEntry, *CompactionEntry, *BranchSummaryEntry, *PresentationEntry, *ResponseEntry, *DispatchEntry, *DecisionEntry, *ResultEntry:
+		case *ItemEntry, *ConfigEntry, *CompactionEntry, *BranchSummaryEntry, *ResponseEntry, *DispatchEntry, *DecisionEntry, *ResultEntry:
 			return false
 		}
 	}

@@ -7,12 +7,13 @@ import (
 )
 
 // ErrBadPresentation is returned by an append of a presentation entry
-// that names no entry, names one twice, or names an entry that is not
-// an item entry before it on its path, and by [Session.VerifyRecords]
-// for a path that holds one (RFC 0001, presentation, since 0.26).
-var ErrBadPresentation = errors.New("agentsession: presentation names no item entry before it, or names one twice")
+// that names no maker in by, names no entry, names one twice, or names
+// an entry that is not an item entry before it on its path, and by
+// [Session.VerifyRecords] for a path that holds one (RFC 0001,
+// presentation, since 0.26).
+var ErrBadPresentation = errors.New("agentsession: presentation names no maker, no item entry before it, or an entry twice")
 
-// ErrPresentationFold is returned by context building for a path where
+// ErrPresentationFold is returned by [Presented] for a path where
 // the presentation in force names entries on both sides of the fold: the
 // last of them, where its items would be sent, is not among the entries
 // the last compaction kept, while another named entry is. The format
@@ -135,6 +136,94 @@ func verifyPresentations(path []Entry) error {
 		}
 	}
 	return nil
+}
+
+// Presented returns what was sent to the model for the path: the
+// context the algorithm builds, with the presentations in force applied
+// on top, and the omit setting in force applied after them (RFC 0001,
+// presentation, since 0.26). An item entry a presentation names
+// contributes nothing at its own place, and the presentation's items
+// take the place of the last entry it names, in path order; a
+// presentation with no items member changes nothing. Presentations are
+// found along the whole path, whatever a compaction kept. Omit reaches
+// item entries alone: a presentation all of whose entries it leaves
+// out sends nothing, and its outputs and images placeholders do not
+// reach a presentation's items.
+//
+// The Context is not the request. Its Items are what the adapter sent,
+// which is not what the harness built, so [Context.Request] of it is
+// not hashed and nothing verifies against it: a response's
+// request_hash is the hash of the context [BuildContext] gives, the
+// items as the path holds them. A presentation's slot in ItemEntries is
+// the [PresentationEntry].
+func Presented(path []Entry) (Context, error) {
+	ctx, err := buildContext(path, false)
+	if err != nil {
+		return Context{}, err
+	}
+	if err := ctx.present(path); err != nil {
+		return Context{}, err
+	}
+	if !ctx.Settings.Omit.IsZero() {
+		ctx.leaveOut(path)
+		ctx.replaceParts(path)
+	}
+	return ctx, nil
+}
+
+// PresentedAt is [Presented] for the path to the entry with the ID. An
+// empty ID is the empty path.
+func (s *Session) PresentedAt(id string) (Context, error) {
+	if id == "" {
+		return Context{}, nil
+	}
+	path := s.Path(id)
+	if path == nil {
+		return Context{}, fmt.Errorf("agentsession: %w: %s", ErrNoEntry, id)
+	}
+	return Presented(path)
+}
+
+// PresentedFor returns what was sent for the request of the response
+// entry with the ID: the context of the request as [Session.RequestContext]
+// finds it, the path to the response with the response's own output
+// items removed, presented with the presentations before the response on
+// its path, which is all the path to it holds. A presentation written
+// later changes nothing here.
+func (s *Session) PresentedFor(id string) (Context, error) {
+	e, ok := s.Entry(id)
+	if !ok {
+		return Context{}, fmt.Errorf("agentsession: %w: %s", ErrNoEntry, id)
+	}
+	resp, ok := e.(*ResponseEntry)
+	if !ok {
+		return Context{}, fmt.Errorf("agentsession: entry %s is a %s, not a response", id, e.EntryType())
+	}
+	path := s.Path(id)
+	return Presented(withoutOutputs(path[:len(path)-1], resp))
+}
+
+// withoutOutputs is path with the output items of resp removed, as the
+// request of resp is built.
+func withoutOutputs(path []Entry, resp *ResponseEntry) []Entry {
+	output := OutputEntries(path, resp)
+	if len(output) == 0 {
+		return path
+	}
+	drop := make(map[*ItemEntry]struct{}, len(output))
+	for _, item := range output {
+		drop[item] = struct{}{}
+	}
+	out := make([]Entry, 0, len(path))
+	for _, e := range path {
+		if item, ok := e.(*ItemEntry); ok {
+			if _, skip := drop[item]; skip {
+				continue
+			}
+		}
+		out = append(out, e)
+	}
+	return out
 }
 
 // present applies the presentations in force, found along the whole
