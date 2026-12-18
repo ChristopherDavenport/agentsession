@@ -5,6 +5,36 @@ All user-visible changes to this library. The format follows
 uses [Semantic Versioning](https://semver.org/); before v1.0.0 minor
 versions may break the API.
 
+## Unreleased
+
+- **Breaking (format): Format 0.26 (RFC 0001, draft 0.26).** `Format`
+  and `FormatMinor` name 0.26, so a writer raises every file it appends
+  to and a reader of 0.25 refuses it; a 0.5 to 0.25 file reads as it
+  stands and no entry hash moves. The generated fixtures, the otel
+  copies and the export goldens carry the new header.
+- **Added: `interim` and `late` on a function call output's entry (RFC
+  0001, item, since 0.26).** `ItemEntry.Interim` (`Interim{Task}`)
+  marks an output written in its call's turn while the work goes on;
+  `ItemEntry.Late` (`Late{Status, Task}`, statuses `LateCompleted`,
+  `LateFailed`, `LateCancelled`) marks the call's late output, as the
+  callee gave it. A member on another item, or in another form, is kept
+  as written. An append refuses the first (`ErrBadLate`). The ATIF
+  export carries both beside the step's other members, and a redactor
+  keeps them.
+- **Changed: a late output written as a branch is never the leaf.** A
+  late output whose call already has an output on its path
+  (`Session.LateAsBranch`) is passed over by every clause of the resume
+  rule, so a file ending with one resumes at the newest entry among the
+  others, and no entry is appended under one (`ErrLateHasChild`).
+  `Session.VerifyRecords` reports a late output naming no function call
+  before it (`ErrBadLateCall`), a branch with a child, and an item whose
+  `parents` name a late output of a call other than its callee
+  trigger's `ref` (`ErrBadLateParents`).
+- **Added: `Session.LateOwed` and `Session.LateOf`.** `LateOwed(leaf)`
+  returns the late outputs written as a branch off the path to `leaf`
+  that no item on it names in `parents`, the deliveries still owed;
+  `LateOf(input)` returns the late output an input names.
+
 ## v0.0.46 - 2026-12-15
 
 - **Breaking (format): Format 0.25 (RFC 0001, draft 0.25) (#319).** `Format`

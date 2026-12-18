@@ -1,0 +1,183 @@
+{
+  "schema_version": "ATIF-v1.8",
+  "session_id": "01995b2a-0000-7000-8000-0000000000f1",
+  "trajectory_id": "sha256:e875358a5d73d22b725a7c5d9ca68be2a53da976ec583fadc7b6212d19e8a51b",
+  "agent": {
+    "name": "fixture",
+    "version": "1",
+    "model_name": "gpt-5"
+  },
+  "steps": [
+    {
+      "step_id": 1,
+      "timestamp": "2026-12-17T09:00:02Z",
+      "source": "user",
+      "message": "Start the build and carry on.",
+      "extra": {
+        "agentsession": {
+          "entry_id": "sha256:1ee27635859e6490e3957671a837b56975b9a1dd368ac718f0c6c82121c775d1",
+          "visible": "sha256:353c635a162618847248b69543a3912120818e2e34e885fcc653d40ccb55baa3"
+        },
+        "config_entries": [
+          "sha256:5db4c48a7489dd75861f9fd2607e63116207248ba085ce9bb67e423457c5c92a"
+        ],
+        "openresponses": {
+          "item": {
+            "type": "message",
+            "role": "user",
+            "content": [
+              {
+                "type": "input_text",
+                "text": "Start the build and carry on."
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "step_id": 2,
+      "timestamp": "2026-12-17T09:00:03Z",
+      "source": "agent",
+      "model_name": "gpt-5",
+      "message": "",
+      "tool_calls": [
+        {
+          "tool_call_id": "call_build",
+          "function_name": "build",
+          "arguments": {}
+        }
+      ],
+      "observation": {
+        "results": [
+          {
+            "source_call_id": "call_build",
+            "content": "Started as task t1; its result follows.",
+            "extra": {
+              "agentsession": {
+                "entry_id": "sha256:2a5227d13366bf4efee0cae66a0dce84bf739482e9318d04e0bcd8b8cd76afc6",
+                "interim": {
+                  "task": "t1"
+                }
+              },
+              "openresponses": {
+                "item": {
+                  "type": "function_call_output",
+                  "call_id": "call_build",
+                  "output": "Started as task t1; its result follows."
+                }
+              }
+            }
+          },
+          {
+            "source_call_id": "call_build",
+            "content": "build ok, 0 errors",
+            "extra": {
+              "agentsession": {
+                "entry_id": "sha256:e875358a5d73d22b725a7c5d9ca68be2a53da976ec583fadc7b6212d19e8a51b",
+                "late": {
+                  "status": "completed",
+                  "task": "t1"
+                }
+              },
+              "openresponses": {
+                "item": {
+                  "type": "function_call_output",
+                  "call_id": "call_build",
+                  "output": "build ok, 0 errors"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "llm_call_count": 1,
+      "extra": {
+        "agentsession": {
+          "entry_id": "sha256:73faf8495f4f8299f52427d948745fb92db64b1f1e9c1591be2ae7198459cd23",
+          "visible": "sha256:3e060d4e1a069a272ef77d34c5ef8125632dd7c623e2cb1377df8bce35753c9f"
+        },
+        "item_entry_ids": [
+          "sha256:73faf8495f4f8299f52427d948745fb92db64b1f1e9c1591be2ae7198459cd23"
+        ],
+        "openresponses": {
+          "items": [
+            {
+              "type": "function_call",
+              "id": "fc_1",
+              "status": "completed",
+              "call_id": "call_build",
+              "name": "build",
+              "arguments": "{}"
+            }
+          ]
+        },
+        "response_id": "resp_1"
+      }
+    }
+  ],
+  "notes": "total_steps counts the path's 0 model call(s), each response's attempts, folds, branch summaries and calls recorded with their usage alone, and not its 2 steps.",
+  "final_metrics": {
+    "total_prompt_tokens": 0,
+    "total_completion_tokens": 0,
+    "total_cached_tokens": 0,
+    "total_steps": 0
+  },
+  "extra": {
+    "abandoned_at": "sha256:2a5227d13366bf4efee0cae66a0dce84bf739482e9318d04e0bcd8b8cd76afc6",
+    "agentsession": {
+      "cwd": "/work",
+      "entries": {
+        "sha256:1ee27635859e6490e3957671a837b56975b9a1dd368ac718f0c6c82121c775d1": {
+          "parent": "sha256:5db4c48a7489dd75861f9fd2607e63116207248ba085ce9bb67e423457c5c92a",
+          "ts": "2026-12-17T09:00:02Z",
+          "type": "item"
+        },
+        "sha256:2a5227d13366bf4efee0cae66a0dce84bf739482e9318d04e0bcd8b8cd76afc6": {
+          "body": {
+            "interim": {
+              "task": "t1"
+            }
+          },
+          "parent": "sha256:73faf8495f4f8299f52427d948745fb92db64b1f1e9c1591be2ae7198459cd23",
+          "ts": "2026-12-17T09:00:04Z",
+          "type": "item"
+        },
+        "sha256:5db4c48a7489dd75861f9fd2607e63116207248ba085ce9bb67e423457c5c92a": {
+          "body": {
+            "instructions": "Work in the project.",
+            "model": "gpt-5"
+          },
+          "parent": null,
+          "ts": "2026-12-17T09:00:01Z",
+          "type": "config"
+        },
+        "sha256:73faf8495f4f8299f52427d948745fb92db64b1f1e9c1591be2ae7198459cd23": {
+          "body": {
+            "response": "resp_1"
+          },
+          "parent": "sha256:1ee27635859e6490e3957671a837b56975b9a1dd368ac718f0c6c82121c775d1",
+          "ts": "2026-12-17T09:00:03Z",
+          "type": "item"
+        },
+        "sha256:e875358a5d73d22b725a7c5d9ca68be2a53da976ec583fadc7b6212d19e8a51b": {
+          "body": {
+            "late": {
+              "status": "completed",
+              "task": "t1"
+            }
+          },
+          "parent": "sha256:2a5227d13366bf4efee0cae66a0dce84bf739482e9318d04e0bcd8b8cd76afc6",
+          "ts": "2026-12-17T09:00:07Z",
+          "type": "item"
+        }
+      },
+      "format": "agentsession/0.26",
+      "leaf": "sha256:e875358a5d73d22b725a7c5d9ca68be2a53da976ec583fadc7b6212d19e8a51b",
+      "visible": "sha256:c69e110b7f29723af1ab12bc3faebd4a2f7fcc94b6269721db95b838f50a09b3"
+    },
+    "openresponses": {
+      "payload": "openresponses/2026-04-24"
+    }
+  }
+}
