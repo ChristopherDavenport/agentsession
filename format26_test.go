@@ -115,7 +115,6 @@ func TestLateFixtures(t *testing.T) {
 type lateRun struct {
 	s                                   *Session
 	user, call, interim, answer, lateID string
-	merged                              string // the input naming the late output, "" before it is appended
 	mustAppend                          func(Entry) string
 }
 
