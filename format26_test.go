@@ -279,7 +279,7 @@ func TestRead025By026(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.DeclaredFormat() != "agentsession/0.25" || s.Header().Format != Format || Format != "agentsession/0.26" {
+	if s.DeclaredFormat() != "agentsession/0.25" || s.Header().Format != Format || Format != "agentsession/0.27" {
 		t.Errorf("declared %s, header %s, writes %s", s.DeclaredFormat(), s.Header().Format, Format)
 	}
 	if _, err := s.Append(lateOutput()); err != nil {

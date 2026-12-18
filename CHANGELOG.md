@@ -5,6 +5,26 @@ All user-visible changes to this library. The format follows
 uses [Semantic Versioning](https://semver.org/); before v1.0.0 minor
 versions may break the API.
 
+## Unreleased
+
+- **Breaking (format): Format 0.27 (RFC 0001, draft 0.27).** `Format`
+  and `FormatMinor` name 0.27, so a writer raises every file it appends
+  to and a reader of 0.26 refuses it; a 0.5 to 0.26 file reads as it
+  stands and no entry hash moves. The generated fixtures, the otel
+  copies and the export goldens carry the new header.
+- **Added: `is_error` on a function call output (RFC 0001, item, since
+  0.27).** The member `openresponses-experimental.is_error`
+  (`MemberIsError`), the boolean `true`, says the output is an error
+  result, as MCP's `isError` does; it is not a status and may
+  accompany `late.status: completed`. `IsErrorOf` reads it (false for
+  absent, `false`, or another form) and `MarkError` writes it, in
+  either order with `MarkInterim` and `MarkLate`. An append refuses a
+  value that is no boolean or the member on an item that is no output
+  (`ErrBadIsError`) and `VerifyRecords` reports the same. The otel
+  module sets a call span's error status for such an output, as it
+  does for an entry that failed. ATIF export keeps it in the step's
+  raw item, ATIF having no flag for it.
+
 ## v0.0.47 - 2026-12-17
 
 - **Breaking (format): Format 0.26 (RFC 0001, draft 0.26).** `Format`

@@ -326,14 +326,14 @@
           "type": "item"
         }
       },
-      "format": "agentsession/0.26",
+      "format": "agentsession/0.27",
       "labels": {
         "sha256:d5fb4724d28690ce84fa6970b57ec286c645d3493939c71e0b2e07509573a0d2": "fork"
       },
       "leaf": "sha256:1dea6d6be55ab38ba0901a9e6aeadbb4187d5919c9e47a41ef9b262ba3f6e8d2",
       "main": true,
       "name": "Branching demo",
-      "visible": "sha256:cf82a6f58d8f306d5ca9f715c15d3a42be0713375a1f243ba8a6f6a829b0f033"
+      "visible": "sha256:28df35da5745e0fcc7c72ab99a6718602578ad4d52f4b28466b3d0db9dd6775a"
     },
     "info": [
       {
