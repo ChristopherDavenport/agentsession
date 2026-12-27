@@ -68,16 +68,16 @@ func (w *traceWorld) sent(s *Session, name string, by *Trigger) string {
 	return w.add(s, name, e)
 }
 
-// event adds an event item, as agenttool RFC 0002 has it, of a watched
-// source.
-func (w *traceWorld) event(s *Session, name, typ, task string, parents ...EntryRef) string {
+// event adds an event item, as agenttool RFC 0002 has it, whose words are
+// of the callee of a link, "" for none known.
+func (w *traceWorld) event(s *Session, name, link string, parents ...EntryRef) string {
 	w.t.Helper()
-	item, err := openresponses.UnmarshalItem(fmt.Appendf(nil, `{"type":"agenttool:event","id":%q,"name":%q,"data":{"task":%q}}`, name, typ, task))
+	item, err := openresponses.UnmarshalItem(fmt.Appendf(nil, `{"type":"agenttool:event","id":%q,"name":"acme.said","data":{}}`, name))
 	if err != nil {
 		w.t.Fatal(err)
 	}
 	e := NewItemEntry(item)
-	e.Source, e.Parents = &Trigger{Kind: "source-event", Ref: name}, parents
+	e.Source, e.FromLink, e.Parents = &Trigger{Kind: "source-event", Ref: name}, w.ids[link], parents
 	return w.add(s, name, e)
 }
 
@@ -200,33 +200,36 @@ func TestTrace(t *testing.T) {
 			w.add(s, "other", &CustomEntry{NS: "acme:other", CallID: "k"})
 			w.output(s, "out", "k")
 		}, []string{"1 bare claim /" + claimed, "1 claim claim ours/e" + claimed, "1 claim claim far/f" + claimed, "1 claim claim /" + claimed}},
-		{"an agent's events", func(w *traceWorld, s *Session) {
+		{"an agent's events, by from_link", func(w *traceWorld, s *Session) {
 			answer := w.say(w.session(Header{ID: "c", ParentSession: "s", SpawnedBy: "sp"}), "answer")
 			w.add(s, "spawn", NewSpawnLink("c", "sp"))
-			w.event(s, "early", "acme.said", "t")
 			w.call(s, "k")
 			w.add(s, "link", NewCalleeSubsessionLink("k", remote))
-			w.event(s, "said", "acme.said", "t")
-			w.event(s, "known", "acme.said", "t", EntryRef{Session: "c", Entry: answer})
-			w.event(s, "changed", "file.changed", "t")
-			w.event(s, "unnamed", "acme.said", "")
-		}, []string{"1 unnamed callee /" + noCallee, "1 known parents c/answer", "1 said subsession /" + elsewhere, "1 early callee /" + noCallee}},
+			w.event(s, "said", "link")
+			w.event(s, "known", "link", EntryRef{Session: "c", Entry: answer})
+			w.event(s, "changed", "")
+		}, []string{"1 known parents c/answer", "1 said subsession /" + elsewhere}},
+		{"events of a session held here, of a call's and of the host's", func(w *traceWorld, s *Session) {
+			for _, c := range []string{"c", "d"} {
+				w.say(w.session(Header{ID: c, ParentSession: "s"}), "answer of "+c)
+			}
+			w.call(s, "k")
+			w.add(s, "link", NewSubsessionLink("c", "k"))
+			w.add(s, "spawn", NewSpawnLink("d", "sp"))
+			w.event(s, "of the call's", "link")
+			w.event(s, "of the host's", "spawn")
+		}, []string{"1 of the host's subsession d/" + noPoint, "1 of the call's subsession c/" + noPoint}},
 		{"events beside a claim, and the output", func(w *traceWorld, s *Session) {
 			w.call(s, "k")
 			w.add(s, "link", NewCalleeSubsessionLink("k", remote))
-			w.event(s, "said", "acme.said", "t")
 			w.add(s, "claim", &CustomEntry{NS: "acme:claim", CallID: "k", Data: json.RawMessage(`{"origins":[{"session":"ours","entry":"e"}]}`)})
-			w.event(s, "more", "acme.said", "t")
+			w.event(s, "said", "link")
 			w.output(s, "out", "k")
-		}, []string{"1 more subsession /" + elsewhere, "1 claim claim ours/e" + claimed, "1 said subsession /" + elsewhere}},
-		{"two agents that use one task id", func(w *traceWorld, s *Session) {
-			for _, k := range []string{"k1", "k2"} {
-				w.call(s, k)
-				w.add(s, "link"+k, NewCalleeSubsessionLink(k, Callee{URL: "https://" + k, Task: "t"}))
-				w.output(s, "out"+k, k)
-			}
-			w.event(s, "said", "acme.said", "t")
-		}, []string{"1 said callee /" + noCallee, "1 outk2 subsession /" + elsewhere, "1 outk1 subsession /" + elsewhere}},
+		}, []string{"1 said subsession /" + elsewhere, "1 claim claim ours/e" + claimed}},
+		{"an event of an agent with no link", func(w *traceWorld, s *Session) {
+			w.add(s, "claim", &CustomEntry{NS: "acme:claim", Data: json.RawMessage(`{"url":"https://x","task":"t"}`)})
+			w.event(s, "said", "")
+		}, []string{"1 claim claim /" + claimed}},
 		{"a call still open", func(w *traceWorld, s *Session) {
 			w.say(w.session(Header{ID: "c"}), "answer")
 			w.call(s, "k")
@@ -423,7 +426,7 @@ func TestTrace(t *testing.T) {
 			w := &traceWorld{t: t, held: map[string]*Session{}, names: map[string]string{}, ids: map[string]string{}}
 			tt.build(w, w.session(Header{ID: "s"}))
 			s := w.held["s"]
-			steps, err := Trace(s, s.Leaf(), func(id string) (*Session, error) { return w.held[id], nil }, TraceWords{Claims: []string{"acme:claim"}, Callers: []string{"acme"}, Events: []string{"acme.said"}})
+			steps, err := Trace(s, s.Leaf(), func(id string) (*Session, error) { return w.held[id], nil }, TraceWords{Claims: []string{"acme:claim"}, Callers: []string{"acme"}})
 			if err != nil {
 				t.Fatal(err)
 			}

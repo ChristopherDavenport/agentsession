@@ -25,6 +25,13 @@ versions may break the API.
   original's. `Trace` has a step for each compaction (`TraceCompaction`),
   and `agentsession verify` and `trace -requests` check a compaction's
   request beside the responses'.
+- **Changed: an item's `from_link` may name a `subsession` link (RFC
+  0001, item, since 0.28).** It named a `peer` alone; now it names any
+  callee's link before it on its path, never a cancel notice, so a writer
+  ties what an agent says while it works to the link of that agent.
+  `VerifyRecords` applies the wider rule to a file of any minor, and
+  `ErrBadFromLink` says "callee's link". A reader of 0.27 reports such an
+  item, and refuses a 0.28 file by its header in any case.
 - **Added: `Trace`, the walk back from an entry.** `Trace(s, entry,
   resolve, words)` lists every other session and point that fed an
   entry (`TraceStep`), depth first, along `parents`, `subsession`, `peer`
@@ -36,9 +43,8 @@ versions may break the API.
   is never resolved to a session held here. `TraceWords` names what
   the format leaves to the writer: the namespaces of the `custom` entries
   that hold points a callee claimed, in the `origins` of their data
-  (`Claims`), the trigger kinds that say another agent sent an input
-  (`Callers`), and the types of the events that give an agent's words
-  (`Events`), each followed along the link to the `task` its data names.
+  (`Claims`), and the trigger kinds that say another agent sent an input
+  (`Callers`).
 - **Added: `agentsession trace <session> [entry]`** prints it, and with
   `-requests` checks the requests on the way against their hashes.
 - **Changed: a child the host started is counted past its first answer (RFC

@@ -641,22 +641,29 @@ One conversation item in the payload profile.
   labels. 0.20 asked for the entry's `trust` as written, and none when
   it carried none, so a verifier of 0.20 refuses the wider copy. The policy a harness applies by
   trust, to ask, refuse or taint a session, is its own.
-- `from_link` MAY name, by `id`, a `peer` link entry before the item on
-  its path, other than a cancel notice, since 0.14: the item carries
-  that callee's later report, as a peer whose work outlives its call
-  delivers its result some turns after the call's output acknowledged
-  it. It is provenance. It does not make the call answered, which
+- `from_link` MAY name, by `id`, the link entry of a callee before the
+  item on its path: a `peer` link since 0.14, and since 0.28 a
+  `subsession` link too, a call's or a host-started child's, in this
+  store or another system; never a cancel notice. The item carries that
+  callee's report outside its call's output, as a peer whose work
+  outlives its call delivers its result some turns after the call's
+  output acknowledged it, and as an agent whose work goes on past its
+  call's turn says something while it works. The one who writes the item
+  knows whose words it holds, and no reader can tell from the item. It
+  is provenance. It does not make the call answered, which
   `link` decides from the call's output alone, and it reaches no
   request. A writer MUST NOT write one that names anything else, a
   cancel notice included; a reader keeps a `from_link` that is not a
   non-empty string as a member it does not know, and a tool that checks
-  a file reports one that names no `peer` link before the item on its
-  path, or names a cancel notice, which names no callee of its own but
-  the link it is about. An item MAY carry
+  a file reports one that names no `peer` or `subsession` link before
+  the item on its path, or names a cancel notice, which names no callee
+  of its own but the link it is about. It does so by this rule in a file
+  of any minor, since a file raised to 0.28 holds the entries written
+  before the raise. An item MAY carry
   `source` beside it, the harness's own trigger for the delivery. The
   reference points back, into this file, at an entry already written,
-  so writing and verifying the file needs nothing from the peer's
-  record, and the peer's record names nothing of this one.
+  so writing and verifying the file needs nothing from the callee's
+  record, and the callee's record names nothing of this one.
 - Members of a `function_call_output` item, defined with the
   payload profile's shared extensions (openresponses,
   `docs/extensions.md`), have a meaning on a path: `interim` and
@@ -1722,7 +1729,7 @@ Why a run started and how it ended. Two entries per run, paired by
 
   - an item carrying `copied_from`, which another session's
     conversation holds;
-  - an item carrying `from_link`, which carries a peer's report;
+  - an item carrying `from_link`, which carries a callee's report;
   - an item carrying `instructions_part`, which the harness composed
     (`item`).
 
@@ -2583,8 +2590,9 @@ call's output follows its link, the link belongs to the call's last
 `dispatch` before the output, no cancel notice names the link, and no
 `answer` decision of the call comes between the link and the output,
 which would make the output the harness's; a reader concludes nothing
-of a link that is not so. A peer's later report, delivered after the
-call's output, is an `item` whose `from_link` names the link. The header check above is the in-store
+of a link that is not so. What a callee reports outside the call's
+output, a peer's result after it or what an agent says while it works,
+is an `item` whose `from_link` names the link. The header check above is the in-store
 subsession's alone: a callee in another system did not derive its
 session from this one, so a verifier does not check a link carrying
 `url` against it. A link without `url` is checked as it was, in a file
@@ -3782,7 +3790,7 @@ request is rebuilt from the path.
 An output's entry marked `failed` carries `failed: true` under
 `agentsession` in the `extra` of the observation result, or step, it
 maps to, and an `item` carrying `from_link` carries it there in its
-step's `extra`, so a reader tells a failed call and a peer's late
+step's `extra`, so a reader tells a failed call and a callee's
 report from any other. An `item` carrying `instructions_part` carries it
 there in its step's `extra` too, as written, an object or a list, so a
 reader tells a composed layer from a person's input.
@@ -4089,7 +4097,8 @@ holds both from its first entry, two folds that
 record the request of their summary, each rebuilding to its hash, with a
 reasoning item left out, an image sent as a placeholder and an earlier
 summary and its pins among the input, a fold with no `request` beside
-them, and
+them, events whose `from_link` names the `subsession` link of a call to
+another system and of a child the host started, and
 negative cases, each a file broken in one way, for a drained item
 that drops its queued entry's `trust`, a broken parent link,
 a truncated last line, an unknown type, a file with a `base` holding a
@@ -4140,16 +4149,23 @@ dispatches and decisions, environment, outcome and cross-session links.
 
 ## Changes since 0.27
 
-A record member of a `compaction`. A 0.27 file is a 0.28 file that holds none, no hash changes, and the context algorithm
-is unchanged. A writer of 0.28 raises every file it appends to, as
-Versioning says, so every reader of 0.27 refuses those files until it is
-upgraded.
+A record member of a `compaction`, and more links that an `item` may
+name. A 0.27 file is a 0.28 file that holds neither, no hash changes, and
+the context algorithm is unchanged. A writer of 0.28 raises every file it
+appends to, as Versioning says, so every reader of 0.27 refuses those
+files until it is upgraded.
 
 - `request` is the request that wrote the summary: its settings, among
   them what was left out or replaced, the items added after the context,
   and its `request_hash` (Request of a summary). Until 0.28 a summary was
   the one model output on a path whose request nothing could rebuild,
   though every request after it rests on it.
+
+- `from_link` names a `subsession` link as well as a `peer` one. It could
+  name a `peer` alone while a subsession's work ended with its call; work
+  is now held past its call's turn, and what such a callee says before
+  its result reached the caller as an input that nothing tied to it. The
+  meaning is what it was. 0.28 applies the rule to a file of any minor.
 
 ## Changes since 0.26
 

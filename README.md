@@ -366,13 +366,10 @@ compaction folded and an `omit` left out included, so it may show more
 than one request held, never less. `-requests` also checks the request of
 each response and of each compaction's summary on the way against its
 recorded hash. `-claims NS` names a namespace whose `custom` entries hold
-points a callee claimed and the writer did not verify, `-callers KIND` a
+points a callee claimed and the writer did not verify, and `-callers KIND` a
 trigger's kind that says another agent sent the input: such an input is
-followed to the call its trigger names, or said to name none. `-events
-TYPE` names a type of event that gives another agent's words, followed
-along the link to the task it names. The other
-sessions
-are found in the same store, or beside the file.
+followed to the call its trigger names, or said to name none. The other
+sessions are found in the same store, or beside the file.
 
 `verify` exits 1 on a file with a header and no entries, since nothing
 was checked, and on a mismatch, a truncated final line, a run end that

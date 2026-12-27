@@ -247,30 +247,46 @@ func TestWithdrawalAmongOtherCalls(t *testing.T) {
 	}
 }
 
-// TestFromLink: an item's from_link names a peer link before it on its
-// path, and is provenance: the context hash leaves it out, as it does
+// TestFromLink: an item's from_link names a callee's link before it on its
+// path, a subsession's since 0.28, in a file of any minor, and is provenance: the context hash leaves it out, as it does
 // queued_from, and a from_link in another form is kept as written and
 // names nothing (#248).
 func TestFromLink(t *testing.T) {
 	msg := `"item":{"type":"message","role":"user","content":[{"type":"input_text","text":"report"}]}`
 	peer := `"type":"link","rel":"peer","session":"","call_id":"c","url":"https://peer.example"`
 	_, ids := hashedLines(t, Format, peer)
+	report := func(link string) string {
+		_, ids := hashedLines(t, Format, link)
+		return `"type":"item",` + msg + `,"from_link":"` + ids[0] + `"`
+	}
+	const (
+		remote = `"type":"link","rel":"subsession","session":"","call_id":"c","url":"https://x","task":"t"`
+		held   = `"type":"link","rel":"subsession","session":"s","call_id":"c"`
+		spawn  = `"type":"link","rel":"subsession","session":"s","spawn_id":"sp"`
+		judge  = `"type":"link","rel":"judged_by","session":"s"`
+	)
 	for name, tt := range map[string]struct {
 		bodies []string
 		want   error
 	}{
-		"names the peer link":   {[]string{peer, `"type":"item",` + msg + `,"from_link":"` + ids[0] + `"`}, nil},
-		"names no entry":        {[]string{peer, `"type":"item",` + msg + `,"from_link":"sha256:00"`}, ErrBadFromLink},
-		"names a later link":    {[]string{`"type":"item",` + msg + `,"from_link":"` + ids[0] + `"`, peer}, ErrBadFromLink},
-		"in another form, kept": {[]string{peer, `"type":"item",` + msg + `,"from_link":7`}, nil},
+		"names a call's callee elsewhere": {[]string{remote, report(remote)}, nil},
+		"names a call's subsession":       {[]string{held, report(held)}, nil},
+		"names a child of the host's":     {[]string{spawn, report(spawn)}, nil},
+		"names a judge":                   {[]string{judge, report(judge)}, ErrBadFromLink},
+		"names the peer link":             {[]string{peer, `"type":"item",` + msg + `,"from_link":"` + ids[0] + `"`}, nil},
+		"names no entry":                  {[]string{peer, `"type":"item",` + msg + `,"from_link":"sha256:00"`}, ErrBadFromLink},
+		"names a later link":              {[]string{`"type":"item",` + msg + `,"from_link":"` + ids[0] + `"`, peer}, ErrBadFromLink},
+		"in another form, kept":           {[]string{peer, `"type":"item",` + msg + `,"from_link":7`}, nil},
 	} {
-		in, _ := hashedLines(t, Format, tt.bodies...)
-		s, err := Read(strings.NewReader(in))
-		if err != nil {
-			t.Fatalf("%s: %v", name, err)
-		}
-		if err := s.VerifyRecords(s.Leaf()); !errors.Is(err, tt.want) {
-			t.Errorf("%s: VerifyRecords = %v, want %v", name, err, tt.want)
+		for _, format := range []string{Format, "agentsession/0.27"} {
+			in, _ := hashedLines(t, format, tt.bodies...)
+			s, err := Read(strings.NewReader(in))
+			if err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+			if err := s.VerifyRecords(s.Leaf()); !errors.Is(err, tt.want) {
+				t.Errorf("%s, %s: VerifyRecords = %v, want %v", format, name, err, tt.want)
+			}
 		}
 	}
 	// Two sessions whose context entries differ only in from_link share

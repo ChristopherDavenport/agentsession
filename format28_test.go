@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -17,6 +19,7 @@ import (
 // its function, as for fixtures026.
 var fixtures028 = map[string]func(t *testing.T) *Session{
 	"summary-request":     func(t *testing.T) *Session { return summaryRequestFixture(t, "Summarise the conversation.") },
+	"callee-events":       calleeEventsFixture,
 	"bad-summary-request": func(t *testing.T) *Session { return summaryRequestFixture(t, "Summarise the conversation!") },
 }
 
@@ -112,6 +115,99 @@ func summaryRequestFixture(t *testing.T, prompt string) *Session {
 	fold(fourth, "Summary: a black cat, unnamed.", nil, nil)
 	say("resp_4", "Done.")
 	return s
+}
+
+// calleeEventsFixture builds the session callee-events.jsonl holds: a call
+// to an agent in another system and a child the host started, each of which
+// says something in an event while it works, named by from_link, before the
+// call's late output brings the first's result.
+func calleeEventsFixture(t *testing.T) *Session {
+	t.Helper()
+	s, must, say := fixtureSession(t, Header{ID: "01995b2a-0000-7000-8000-0000000000fa"}, "2026-12-27T09:00:00Z")
+	event := func(id, link string) {
+		t.Helper()
+		item, err := openresponses.UnmarshalItem(fmt.Appendf(nil, `{"type":"agenttool:event","id":%q,"name":"a2a.message","data":{"text":"Halfway."}}`, id))
+		if err != nil {
+			t.Fatal(err)
+		}
+		e := NewItemEntry(item)
+		e.FromLink, e.Source = link, &Trigger{Kind: "source-event", Ref: id, Source: "agents"}
+		must(e)
+	}
+	must(&ConfigEntry{Model: "gpt-5", Instructions: ptr("Delegate.")})
+	child := must(NewSpawnLink("01995b2a-0000-7000-8000-0000000000fb", "helper"))
+	must(NewItemEntry(openresponses.UserText("Have the research agent look into order 7.")))
+	sent := fixtureHash(t, s)
+	call := must(&ItemEntry{Item: &openresponses.FunctionCall{ID: "fc_1", CallID: "call_research", Name: "agent_send", Arguments: `{"message":"order 7"}`}, ResponseID: "resp_1"})
+	must(&ResponseEntry{ResponseID: "resp_1", Model: "gpt-5", Status: openresponses.ResponseStatusCompleted, RequestHash: sent})
+	must(NewDispatch("call_research", call))
+	link := must(NewCalleeSubsessionLink("call_research", Callee{URL: "https://research.example/a2a", Task: "task-r1", Context: "ctx-r1"}))
+	started := openresponses.NewFunctionCallOutput("call_research", "started")
+	MarkInterim(started, "task-r1")
+	must(NewItemEntry(started))
+	say("resp_2", "The research agent is on it.")
+	event("research/task-r1/1", link)
+	event("helper/task-h1/1", child)
+	say("resp_3", "Both are halfway.")
+	result := openresponses.NewFunctionCallOutput("call_research", "Order 7 was refunded twice.")
+	MarkLate(result, LateCompleted, "task-r1")
+	late := NewItemEntry(result)
+	late.Source = NewCalleeTrigger("call_research", "task-r1")
+	must(late)
+	say("resp_4", "Order 7 was refunded twice.")
+	return s
+}
+
+// TestCalleeEventsFixture: each event leads by its link to where its trail
+// ends, the call is answered by its output alone, and an event is the
+// person's words to nobody and no input of a turn.
+func TestCalleeEventsFixture(t *testing.T) {
+	checkBuilt(t, "callee-events")
+	s := loadFixture(t, "callee-events")
+	path := s.Path(s.Leaf())
+	if err := s.VerifyRecords(s.Leaf()); err != nil {
+		t.Error(err)
+	}
+	for _, e := range path {
+		if r, ok := e.(*ResponseEntry); ok {
+			if err := s.Verify(r.ID); err != nil {
+				t.Errorf("%s: %v", r.ResponseID, err)
+			}
+		}
+	}
+	steps, err := Trace(s, s.Leaf(), nil, TraceWords{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []error
+	for _, st := range steps[1:] {
+		got = append(got, st.Err)
+	}
+	// The late output, the host's child, the call's event, the interim.
+	want := []error{ErrChildElsewhere, ErrNoSession, ErrChildElsewhere, ErrChildElsewhere}
+	if !slices.EqualFunc(got, want, errors.Is) {
+		t.Errorf("the trail stops with %v, want %v", got, want)
+	}
+	if c := Callees(path); len(c) != 1 || !c[0].Answered {
+		t.Errorf("callees = %+v", c)
+	}
+	turns, _ := PathInputs(path)
+	inputs := 0
+	for _, turn := range turns {
+		inputs += len(turn.Inputs)
+	}
+	if inputs != 1 {
+		t.Errorf("inputs = %d, want the person's alone", inputs)
+	}
+	// An event names its callee's link and is no delegation of its own.
+	child := New(Header{ID: "01995b2a-0000-7000-8000-0000000000fb"})
+	if _, err := child.Append(&ResponseEntry{ResponseID: "r", Status: openresponses.ResponseStatusCompleted}); err != nil {
+		t.Fatal(err)
+	}
+	children, unread := DelegatedWork(path, func(string) (*Session, error) { return child, nil })
+	if len(children) != 1 || len(children[0].Calls) != 1 || len(unread) != 0 {
+		t.Errorf("delegated %+v, unread %+v, want the host's child once", children, unread)
+	}
 }
 
 // compactions returns the compactions of s.
