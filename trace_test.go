@@ -68,6 +68,19 @@ func (w *traceWorld) sent(s *Session, name string, by *Trigger) string {
 	return w.add(s, name, e)
 }
 
+// event adds an event item, as agenttool RFC 0002 has it, of a watched
+// source.
+func (w *traceWorld) event(s *Session, name, typ, task string, parents ...EntryRef) string {
+	w.t.Helper()
+	item, err := openresponses.UnmarshalItem(fmt.Appendf(nil, `{"type":"agenttool:event","id":%q,"name":%q,"data":{"task":%q}}`, name, typ, task))
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	e := NewItemEntry(item)
+	e.Source, e.Parents = &Trigger{Kind: "source-event", Ref: name}, parents
+	return w.add(s, name, e)
+}
+
 // caller is a trigger of another agent's message that names its call.
 func caller(session, call string) *Trigger {
 	t := &Trigger{Kind: "acme"}
@@ -181,10 +194,39 @@ func TestTrace(t *testing.T) {
 			w.say(w.session(Header{ID: "ours"}), "our words")
 			w.call(s, "k")
 			w.add(s, "link", NewCalleeSubsessionLink("k", remote))
-			w.add(s, "claim", &CustomEntry{NS: "acme:claim", CallID: "k", Data: json.RawMessage(`{"session":"ours","entry":"e"}`)})
+			// As agentturn's recorder writes the record it refuses.
+			w.add(s, "claim", &CustomEntry{NS: "acme:claim", CallID: "k", Data: json.RawMessage(`{"url":"https://x","task":"t","origins":[{"session":"ours","entry":"e"},{"session":"far","entry":"f"},{"session":1}]}`)})
+			w.add(s, "bare", &CustomEntry{NS: "acme:claim", CallID: "k", Data: json.RawMessage(`{"url":"https://x"}`)})
 			w.add(s, "other", &CustomEntry{NS: "acme:other", CallID: "k"})
 			w.output(s, "out", "k")
-		}, []string{"1 claim claim ours/e" + claimed}},
+		}, []string{"1 bare claim /" + claimed, "1 claim claim ours/e" + claimed, "1 claim claim far/f" + claimed, "1 claim claim /" + claimed}},
+		{"an agent's events", func(w *traceWorld, s *Session) {
+			answer := w.say(w.session(Header{ID: "c", ParentSession: "s", SpawnedBy: "sp"}), "answer")
+			w.add(s, "spawn", NewSpawnLink("c", "sp"))
+			w.event(s, "early", "acme.said", "t")
+			w.call(s, "k")
+			w.add(s, "link", NewCalleeSubsessionLink("k", remote))
+			w.event(s, "said", "acme.said", "t")
+			w.event(s, "known", "acme.said", "t", EntryRef{Session: "c", Entry: answer})
+			w.event(s, "changed", "file.changed", "t")
+			w.event(s, "unnamed", "acme.said", "")
+		}, []string{"1 unnamed callee /" + noCallee, "1 known parents c/answer", "1 said subsession /" + elsewhere, "1 early callee /" + noCallee}},
+		{"events beside a claim, and the output", func(w *traceWorld, s *Session) {
+			w.call(s, "k")
+			w.add(s, "link", NewCalleeSubsessionLink("k", remote))
+			w.event(s, "said", "acme.said", "t")
+			w.add(s, "claim", &CustomEntry{NS: "acme:claim", CallID: "k", Data: json.RawMessage(`{"origins":[{"session":"ours","entry":"e"}]}`)})
+			w.event(s, "more", "acme.said", "t")
+			w.output(s, "out", "k")
+		}, []string{"1 more subsession /" + elsewhere, "1 claim claim ours/e" + claimed, "1 said subsession /" + elsewhere}},
+		{"two agents that use one task id", func(w *traceWorld, s *Session) {
+			for _, k := range []string{"k1", "k2"} {
+				w.call(s, k)
+				w.add(s, "link"+k, NewCalleeSubsessionLink(k, Callee{URL: "https://" + k, Task: "t"}))
+				w.output(s, "out"+k, k)
+			}
+			w.event(s, "said", "acme.said", "t")
+		}, []string{"1 said callee /" + noCallee, "1 outk2 subsession /" + elsewhere, "1 outk1 subsession /" + elsewhere}},
 		{"a call still open", func(w *traceWorld, s *Session) {
 			w.say(w.session(Header{ID: "c"}), "answer")
 			w.call(s, "k")
@@ -381,7 +423,7 @@ func TestTrace(t *testing.T) {
 			w := &traceWorld{t: t, held: map[string]*Session{}, names: map[string]string{}, ids: map[string]string{}}
 			tt.build(w, w.session(Header{ID: "s"}))
 			s := w.held["s"]
-			steps, err := Trace(s, s.Leaf(), func(id string) (*Session, error) { return w.held[id], nil }, TraceWords{Claims: []string{"acme:claim"}, Callers: []string{"acme"}})
+			steps, err := Trace(s, s.Leaf(), func(id string) (*Session, error) { return w.held[id], nil }, TraceWords{Claims: []string{"acme:claim"}, Callers: []string{"acme"}, Events: []string{"acme.said"}})
 			if err != nil {
 				t.Fatal(err)
 			}

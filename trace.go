@@ -19,7 +19,8 @@ const (
 	TraceCopiedFrom = "copied_from"
 	// TraceCallee: the item brings in work that went on after its call's
 	// turn, by its interim or late member, its callee trigger or its
-	// from_link, and names no callee.
+	// from_link, or is an event of one of [TraceWords]' Events, and names no
+	// callee.
 	TraceCallee = "callee"
 	// TraceMessage: another agent or session sent the item, by its
 	// trigger.
@@ -57,8 +58,9 @@ var (
 	// call was still open, was given up, or was answered by another.
 	ErrNotTaken = errors.New("agentsession: no output on the path is this callee's")
 	// ErrNoCallee: the work went on after its call's turn, and the path
-	// holds no link that names who did it. It is no fault: a command left
-	// running in the background, which runs no model, looks the same.
+	// holds no link that names who did it, or more than one that could. It
+	// is no fault: a command left running in the background, which runs no
+	// model, looks the same.
 	ErrNoCallee = errors.New("agentsession: work that went on after its call, with no callee recorded")
 	// ErrNoCaller: another agent or session sent the message, and nothing
 	// says which one and by which call.
@@ -100,10 +102,11 @@ type TraceStep struct {
 // TraceWords are the words of a record's writer that the format does not
 // define and that [Trace] reads. A nil member reads none.
 type TraceWords struct {
-	// Claims are the namespaces of the custom entries that hold a point a
-	// callee claimed and the writer could not verify: each is a step with
-	// [ErrClaimed], and its data's session and entry members, when it has
-	// them, are the step's Session and Point.
+	// Claims are the namespaces of the custom entries that hold points a
+	// callee claimed and the writer could not verify, in the list origins of
+	// its data, each an object with a session and an entry. Each is a step
+	// with [ErrClaimed], whose Session and Point they are, and an entry that
+	// holds none is one step with neither.
 	Claims []string
 	// Callers are the kinds of a trigger that say another agent or
 	// session sent the input. The format defines none, and what a trigger
@@ -111,6 +114,13 @@ type TraceWords struct {
 	// input of such a kind is followed to the call its trigger's session
 	// and call members name, and without them has [ErrNoCaller].
 	Callers []string
+	// Events are the types of the events, the name member of an event item,
+	// that give words another agent wrote while it worked. An event names no
+	// call, so the task member of its data says whose they are: it is
+	// followed as that callee's output is, along the link to the task, when
+	// the path before it holds links to it at one url alone, and has
+	// [ErrNoCallee] otherwise. An event of any other type is no step.
+	Events []string
 }
 
 // Trace walks back from an entry of s to every other session and point
@@ -129,7 +139,7 @@ type TraceWords struct {
 //
 // It follows parents, copied_from, a branch summary's from, the subsession
 // and peer links of the path, each from the output it answered or the late
-// output, from_link or callee trigger that brought its work in, judged_by
+// output, from_link, callee trigger or event that brought its work in, judged_by
 // links, to the outcome of the judge that names the link's target, and the
 // header's base and parent_session. A link carrying a url names a callee
 // in another system, so a session beside it is that system's word and is
@@ -248,16 +258,18 @@ func (t *tracer) walk(s *Session, at int) {
 
 	// Which link brought in each item, and what the path says of others.
 	var (
-		answered = map[string]*LinkEntry{} // call -> the callee that answered it
-		last     = map[string]*LinkEntry{} // call -> its latest link so far
-		links    = map[string]*LinkEntry{} // the links so far
-		via      = map[string]*LinkEntry{} // item -> the link it came by
-		taken    = map[string]bool{}       // links an item came by
-		named    = map[string]bool{}       // sessions a parents names
-		claimed  = map[string]bool{}       // calls with a claim
-		spawned  = map[string]bool{}       // sessions of the host's own a link names
-		told     = map[string]bool{}       // calls whose work a step accounts for
-		asked    = ""                      // the first input of the session's own a caller sent
+		answered = map[string]*LinkEntry{}   // call -> the callee that answered it
+		last     = map[string]*LinkEntry{}   // call -> its latest link so far
+		links    = map[string]*LinkEntry{}   // the links so far
+		tasks    = map[string][]*LinkEntry{} // task -> the links to it so far
+		events   = map[string]bool{}         // items that are an agent's event
+		via      = map[string]*LinkEntry{}   // item -> the link it came by
+		taken    = map[string]bool{}         // links an item came by
+		named    = map[string]bool{}         // sessions a parents names
+		claimed  = map[string]bool{}         // calls with a claim
+		spawned  = map[string]bool{}         // sessions of the host's own a link names
+		told     = map[string]bool{}         // calls whose work a step accounts for
+		asked    = ""                        // the first input of the session's own a caller sent
 		fresh    []Entry
 	)
 	for _, c := range Callees(path) {
@@ -278,6 +290,7 @@ func (t *tracer) walk(s *Session, at int) {
 		case *LinkEntry:
 			if v.callee() && v.Cancel == "" {
 				links[v.ID] = v
+				tasks[v.Task] = append(tasks[v.Task], v)
 				if v.CallID != "" {
 					last[v.CallID] = v
 				} else if v.URL == "" {
@@ -293,7 +306,7 @@ func (t *tracer) walk(s *Session, at int) {
 				asked = v.ID
 			}
 			call, late := broughtBy(v)
-			if slices.ContainsFunc(v.Parents, func(r EntryRef) bool { return r.Session != "" }) {
+			if elsewhere(v.Parents) {
 				told[call] = true
 			}
 			l := answered[call]
@@ -302,6 +315,11 @@ func (t *tracer) walk(s *Session, at int) {
 				l = links[v.FromLink]
 			case late:
 				l = last[call]
+			default:
+				if task, ok := t.event(v); ok {
+					events[v.ID] = true
+					l = only(tasks[task])
+				}
 			}
 			if l != nil {
 				via[v.ID], taken[l.ID] = l, true
@@ -331,17 +349,19 @@ func (t *tracer) walk(s *Session, at int) {
 			}
 			t.step(p, nil)
 		}
-		// What a callee in another system claims is a step of its own.
-		if link != nil && !pointed && (link.URL == "" || !claimed[link.CallID]) {
+		// What a callee in another system claims is a step of its own. It is
+		// of the call, and a call has many events, so each of those is one
+		// too.
+		if link != nil && !pointed && (link.URL == "" || !claimed[link.CallID] || events[b.ID]) {
 			t.step(st.along(link), nil)
 		}
 		switch v := e.(type) {
 		case *ItemEntry:
 			switch _, interim := InterimOf(v.Item); {
 			case link != nil:
-			case v.FromLink != "":
+			case v.FromLink != "", events[v.ID] && !elsewhere(v.Parents):
 				// It names no link of a callee on the path: none at all,
-				// or a cancel notice.
+				// or a cancel notice; or it is of a task no one link is to.
 				p := st
 				p.Edge, p.Err = TraceCallee, ErrNoCallee
 				t.step(p, nil)
@@ -381,11 +401,18 @@ func (t *tracer) walk(s *Session, at int) {
 			if slices.Contains(t.words.Claims, v.NS) {
 				p := st
 				p.Edge, p.CallID, p.Link, p.Err = TraceClaim, v.CallID, last[v.CallID], ErrClaimed
-				var ref EntryRef
-				if json.Unmarshal(v.Data, &ref) == nil {
-					p.Session, p.Point = ref.Session, ref.Entry
+				var said struct {
+					Origins []json.RawMessage `json:"origins"`
 				}
-				t.step(p, nil)
+				if json.Unmarshal(v.Data, &said) != nil || len(said.Origins) == 0 {
+					t.step(p, nil)
+				}
+				for _, raw := range said.Origins {
+					var ref EntryRef
+					_ = json.Unmarshal(raw, &ref) // a claim of another form names no point
+					p.Session, p.Point = ref.Session, ref.Entry
+					t.step(p, nil)
+				}
 			}
 		case *LinkEntry:
 			switch {
@@ -446,6 +473,49 @@ func broughtBy(e *ItemEntry) (call string, late bool) {
 		return e.Source.Ref, true
 	}
 	return "", false
+}
+
+// elsewhere reports whether a parents names an entry of another session.
+func elsewhere(parents []EntryRef) bool {
+	return slices.ContainsFunc(parents, func(r EntryRef) bool { return r.Session != "" })
+}
+
+// event reports whether an item is an event that gives another agent's
+// words, and the task it is of, "" when it names none.
+func (t *tracer) event(e *ItemEntry) (task string, ok bool) {
+	if len(t.words.Events) == 0 || e.Source == nil || e.ResponseID != "" {
+		return "", false
+	}
+	raw, err := json.Marshal(e.Item)
+	if err != nil {
+		return "", false
+	}
+	var ev struct {
+		Name string          `json:"name"`
+		Data json.RawMessage `json:"data"`
+	}
+	if json.Unmarshal(raw, &ev) != nil || !slices.Contains(t.words.Events, ev.Name) {
+		return "", false
+	}
+	var data struct {
+		Task string `json:"task"`
+	}
+	_ = json.Unmarshal(ev.Data, &data)
+	return data.Task, true
+}
+
+// only returns the latest of the links to a task, nil for none and where they
+// are of more than one url: a task's id is its agent's word, and two may
+// use the same.
+func only(links []*LinkEntry) *LinkEntry {
+	var l *LinkEntry
+	for _, m := range links {
+		if m.Task == "" || l != nil && l.URL != m.URL {
+			return nil
+		}
+		l = m
+	}
+	return l
 }
 
 // lateWork reports whether an item brings in what its call handed back

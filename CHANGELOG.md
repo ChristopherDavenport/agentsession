@@ -35,8 +35,10 @@ versions may break the API.
   `ErrNoCallee`, `ErrNoCaller` or `ErrClaimed`. A link carrying a `url`
   is never resolved to a session held here. `TraceWords` names what
   the format leaves to the writer: the namespaces of the `custom` entries
-  that hold a point a callee claimed (`Claims`), and the trigger kinds
-  that say another agent sent an input (`Callers`).
+  that hold points a callee claimed, in the `origins` of their data
+  (`Claims`), the trigger kinds that say another agent sent an input
+  (`Callers`), and the types of the events that give an agent's words
+  (`Events`), each followed along the link to the `task` its data names.
 - **Added: `agentsession trace <session> [entry]`** prints it, and with
   `-requests` checks the requests on the way against their hashes.
 - **Changed: a child the host started is counted past its first answer (RFC

@@ -4,7 +4,7 @@
 // from before per-session logs.
 //
 //	agentsession show <file> | <cas-root> <id> [-leaf id] [-v] [-f]
-//	agentsession trace <file> | <cas-root> <id> [entry] [-claims ns]... [-callers kind]... [-requests]
+//	agentsession trace <file> | <cas-root> <id> [entry] [-claims ns]... [-callers kind]... [-events type]... [-requests]
 //	agentsession verify <file> | <cas-root> [id]
 //	agentsession export <file> | <cas-root> <id> -out dir [-redact-home] [-redact-env] [-secret VALUE]...
 //	agentsession list <root> [-cwd path] [-parent id] [-limit n]
