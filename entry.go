@@ -325,7 +325,8 @@ type ItemEntry struct {
 	// a peer's in format 0.14 and since 0.28 a subsession's too: the item
 	// carries that callee's report outside its call's output, such as the
 	// result a peer whose work outlived its call delivers some turns after
-	// the call's acknowledgement, or an event of work still going on. It is
+	// the call's acknowledgement, an event of work still going on, or the
+	// output of a later call that reads or cancels that work. It is
 	// provenance: it does not make the call answered, and it reaches no
 	// request. [Session.VerifyRecords] reports one that names no such link
 	// before the item. A from_link member that is not a non-empty string is

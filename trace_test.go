@@ -226,6 +226,15 @@ func TestTrace(t *testing.T) {
 			w.event(s, "said", "link")
 			w.output(s, "out", "k")
 		}, []string{"1 said subsession /" + elsewhere, "1 claim claim ours/e" + claimed}},
+		{"a call that reads the work of another", func(w *traceWorld, s *Session) {
+			w.call(s, "k")
+			w.add(s, "link", NewCalleeSubsessionLink("k", remote))
+			w.output(s, "out", "k")
+			w.call(s, "r")
+			read := NewItemEntry(openresponses.NewFunctionCallOutput("r", "read"))
+			read.FromLink = w.ids["link"]
+			w.add(s, "read", read)
+		}, []string{"1 read subsession /" + elsewhere, "1 out subsession /" + elsewhere}},
 		{"an event of an agent with no link", func(w *traceWorld, s *Session) {
 			w.add(s, "claim", &CustomEntry{NS: "acme:claim", Data: json.RawMessage(`{"url":"https://x","task":"t"}`)})
 			w.event(s, "said", "")

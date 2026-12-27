@@ -28,7 +28,8 @@ versions may break the API.
 - **Changed: an item's `from_link` may name a `subsession` link (RFC
   0001, item, since 0.28).** It named a `peer` alone; now it names any
   callee's link before it on its path, never a cancel notice, so a writer
-  ties what an agent says while it works to the link of that agent.
+  ties what an agent says while it works, and what a later call reads of
+  that work, to the link of that agent.
   `VerifyRecords` applies the wider rule to a file of any minor, and
   `ErrBadFromLink` says "callee's link". A reader of 0.27 reports such an
   item, and refuses a 0.28 file by its header in any case.

@@ -648,11 +648,14 @@ One conversation item in the payload profile.
   callee's report outside its call's output, as a peer whose work
   outlives its call delivers its result some turns after the call's
   output acknowledged it, and as an agent whose work goes on past its
-  call's turn says something while it works. The one who writes the item
-  knows whose words it holds, and no reader can tell from the item. It
-  is provenance. It does not make the call answered, which
-  `link` decides from the call's output alone, and it reaches no
-  request. A writer MUST NOT write one that names anything else, a
+  call's turn says something while it works. The item MAY be the output
+  of another call, one that reached no callee of its own and gives a
+  report of this one, such as a call that reads or cancels the work an
+  earlier call began. The one who writes the item knows whose words it
+  holds, and no reader can tell from the item. It is provenance. It does
+  not make the call of the link answered, which `link` decides from that
+  call's output alone, and an output that carries it answers its own
+  call as any does. It reaches no request. A writer MUST NOT write one that names anything else, a
   cancel notice included; a reader keeps a `from_link` that is not a
   non-empty string as a member it does not know, and a tool that checks
   a file reports one that names no `peer` or `subsession` link before
@@ -2591,8 +2594,9 @@ call's output follows its link, the link belongs to the call's last
 `answer` decision of the call comes between the link and the output,
 which would make the output the harness's; a reader concludes nothing
 of a link that is not so. What a callee reports outside the call's
-output, a peer's result after it or what an agent says while it works,
-is an `item` whose `from_link` names the link. The header check above is the in-store
+output, a peer's result after it, what an agent says while it works or
+what a later call reads of it, is an `item` whose `from_link` names the
+link. The header check above is the in-store
 subsession's alone: a callee in another system did not derive its
 session from this one, so a verifier does not check a link carrying
 `url` against it. A link without `url` is checked as it was, in a file
@@ -4164,8 +4168,9 @@ files until it is upgraded.
 - `from_link` names a `subsession` link as well as a `peer` one. It could
   name a `peer` alone while a subsession's work ended with its call; work
   is now held past its call's turn, and what such a callee says before
-  its result reached the caller as an input that nothing tied to it. The
-  meaning is what it was. 0.28 applies the rule to a file of any minor.
+  its result reached the caller as an input, or as the output of a call
+  that reads its work, that nothing tied to it. The meaning is what it
+  was. 0.28 applies the rule to a file of any minor.
 
 ## Changes since 0.26
 
