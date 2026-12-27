@@ -135,8 +135,9 @@ type Unread struct {
 // not find, or that holds no entry by the leaf the parent named.
 var ErrChildNotFound = errors.New("agentsession: delegated session not found")
 
-// ErrChildElsewhere is the error of an [Unread] callee in another system
-// whose session the reader does not hold.
+// ErrChildElsewhere is the error of an [Unread] callee in another system:
+// its session is what that system says it is, and no session held here,
+// whatever its ID.
 var ErrChildElsewhere = errors.New("agentsession: delegated session held in another system")
 
 // DelegatedWork returns the sessions a root-first path delegated work
@@ -155,9 +156,9 @@ var ErrChildElsewhere = errors.New("agentsession: delegated session held in anot
 // it, so the prefix a child with a base opens with is counted where it
 // was written, on the path, and not again in each child forked from it. A child resolve cannot read, or that holds no entry by the leaf
 // named, is reported in unread and left out ([ErrChildNotFound]). A
-// subsession link carrying a url names a callee in another system: it is
-// counted when resolve holds its session, and otherwise reported in
-// unread as one held elsewhere ([ErrChildElsewhere]). Peer callees,
+// subsession link carrying a url names a callee in another system: its
+// session is never resolved, and it is reported in unread as one held
+// elsewhere ([ErrChildElsewhere]). Peer callees,
 // judges and forks are no delegated work and are not counted.
 // resolve returns nil and no error for a session it does not hold.
 func DelegatedWork(path []Entry, resolve func(id string) (*Session, error)) (children []Delegated, unread []Unread) {
@@ -170,8 +171,9 @@ func DelegatedWork(path []Entry, resolve func(id string) (*Session, error)) (chi
 	nodes := map[string]*node{}
 	var order []string
 	failed := map[string]bool{}
-	// missing are the leaves reported held by no entry, so a child read
-	// again over the union of its paths reports one once.
+	// missing are the leaves reported held by no entry, and the callees
+	// reported held elsewhere, by url, so a child read again over the
+	// union of its paths reports one once.
 	missing := map[[2]string]bool{}
 	// scan registers the subsession links on paths, the paths of the
 	// session from: each child it names, and the leaf each link counts.
@@ -195,17 +197,20 @@ func DelegatedWork(path []Entry, resolve func(id string) (*Session, error)) (chi
 				// host-started child's entries are named by differs with
 				// each path its link is on.
 				read[l.ID] = l.CallID != ""
+				if l.URL != "" {
+					// A callee in another system: the session is that
+					// system's word, and never one looked up here.
+					if key := [2]string{l.URL, l.Session}; !missing[key] {
+						missing[key] = true
+						unread = append(unread, Unread{Link: l, Session: l.Session, Err: fmt.Errorf("%w: %s at %s", ErrChildElsewhere, l.Session, l.URL)})
+					}
+					continue
+				}
 				n := nodes[l.Session]
 				if n == nil {
 					child, err := resolve(l.Session)
 					if child == nil || err != nil {
-						switch {
-						case l.URL != "" && err == nil:
-							// A callee in another system whose session the
-							// reader does not hold: delegated work it
-							// cannot count.
-							err = fmt.Errorf("%w: %s at %s", ErrChildElsewhere, l.Session, l.URL)
-						case err == nil:
+						if err == nil {
 							err = fmt.Errorf("%w: %s", ErrChildNotFound, l.Session)
 						}
 						failed[l.Session] = true

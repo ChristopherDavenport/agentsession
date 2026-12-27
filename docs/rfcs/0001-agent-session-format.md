@@ -2609,8 +2609,11 @@ cannot price, says so as well.
 A reader MUST say when it could not read or price a child. It leaves
 that child out rather than guess, and it MUST say which leaf it took
 for a child that no `parents` names. A `subsession` callee in another
-system whose session the reader does not hold is delegated work it
-cannot count: it MUST say so, apart from a child it could not read.
+system is delegated work it cannot count: it MUST say so, apart from a
+child it could not read. The `session` beside a `url` is that system's
+word, so a reader MUST NOT look it up among the sessions it holds,
+whatever its ID: a callee that named one of the reader's own would have
+that session's work counted, or shown, as its own.
 Some sessions are not this path's delegated work, and this rule does
 not count them: a `peer` callee, whose record is its own, and a session
 named by `judged_by` or `fork_of`. A reader that counts one of these
@@ -4083,6 +4086,11 @@ its context is built or any entry hash, so the format stays 0.27.
   most of those entries, and names the ones it leaves out (Projections,
   ATIF). It embedded the path to the first entry named, so a document
   showed less of the child than its cost counted.
+- A reader does not look up the `session` of a `subsession` link that
+  carries a `url` among the sessions it holds (`link`, Cost across
+  sessions), and the ATIF projection embeds nothing for one, a child the
+  host started included. A reader before counted such a callee when it
+  held a session of that ID.
 
 ## Changes since 0.25
 

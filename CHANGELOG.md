@@ -40,6 +40,11 @@ versions may break the API.
   `extra` as `child_leaves_left_out`, and the notes say so. The
   reference's `child_leaf` is then most often the resume leaf, with
   `child_leaf_named` false unless a `parents` names it.
+- **Changed: a link with a `url` is never resolved to a session held
+  here.** The `session` beside a `url` is another system's word.
+  `DelegatedWork` looked it up and counted a session of that ID; it now
+  always reports the callee as `ErrChildElsewhere`. The ATIF export
+  embedded one for a spawn link with a `url`, and no longer does.
 
 ## v0.0.48 - 2026-12-18
 

@@ -140,3 +140,33 @@ func TestHostChildEmbedded(t *testing.T) {
 		})
 	}
 }
+
+// TestSpawnLinkElsewhere: a spawn link with a url names a child in another
+// system, so its session is not looked up: a session of ours with that ID
+// is neither embedded nor referred to, and the link's record is kept.
+func TestSpawnLinkElsewhere(t *testing.T) {
+	parent := agentsession.New(agentsession.Header{ID: "p"})
+	link := agentsession.NewSpawnLink("ours", "sp")
+	link.URL = "https://x"
+	for _, e := range []agentsession.Entry{link, agentsession.NewItemEntry(openresponses.UserText("note"))} {
+		if _, err := parent.Append(e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tr, err := At(parent, parent.Leaf())
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := ToATIF(tr, Options{Subsessions: func(id string) (*agentsession.Session, error) {
+		t.Errorf("asked for %s", id)
+		return nil, nil
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	as := doc.Steps[0].Extra[ExtraAgentSession].(map[string]any)
+	rec := as["subsessions"].([]any)[0].(map[string]any)
+	if _, ok := rec["subagent_trajectory_ref"]; ok || rec["url"] != "https://x" || rec["session"] != "ours" || len(doc.SubagentTrajectories) != 0 {
+		t.Errorf("record %v, %d embedded", rec, len(doc.SubagentTrajectories))
+	}
+}

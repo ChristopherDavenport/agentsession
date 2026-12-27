@@ -160,3 +160,32 @@ func TestDelegatedHostChild(t *testing.T) {
 		})
 	}
 }
+
+// TestDelegatedClaimsASessionOfOurs: a link with a url names a callee in
+// another system, so a session beside it is never looked up here, though
+// one of ours has the ID; a link of the host's own to the same session
+// still counts it (RFC 0001, link, Cost across sessions).
+func TestDelegatedClaimsASessionOfOurs(t *testing.T) {
+	ours := New(Header{ID: "ours"})
+	if _, err := ours.Append(&ResponseEntry{ResponseID: "r", Model: "m"}); err != nil {
+		t.Fatal(err)
+	}
+	asked := 0
+	resolve := func(string) (*Session, error) { asked++; return ours, nil }
+	call := NewCalleeSubsessionLink("k", Callee{URL: "https://x", Task: "t", Session: "ours"})
+	spawn := NewSpawnLink("ours", "sp")
+	spawn.URL = "https://x"
+	for name, link := range map[string]*LinkEntry{"a call's": call, "a spawn link": spawn} {
+		asked = 0
+		work, unread := DelegatedWork([]Entry{link, link}, resolve)
+		if len(work) != 0 || asked != 0 || len(unread) != 1 || unread[0].Session != "ours" || !errors.Is(unread[0].Err, ErrChildElsewhere) {
+			t.Errorf("%s: work %+v, unread %+v, asked %d times; want ErrChildElsewhere once and nothing asked", name, work, unread, asked)
+		}
+	}
+	own := NewSpawnLink("ours", "sp")
+	call.ID, own.ID = "call", "own"
+	work, unread := DelegatedWork([]Entry{call, own}, resolve)
+	if len(work) != 1 || len(work[0].Calls) != 1 || len(unread) != 1 {
+		t.Errorf("beside the host's own link: work %+v, unread %+v", work, unread)
+	}
+}

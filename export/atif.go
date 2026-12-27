@@ -1753,6 +1753,9 @@ func (b *builder) subsessions() {
 		b.rootExtra()["links"] = others
 	}
 	for _, sp := range b.spawns {
+		if sp.link.URL != "" {
+			continue // in another system: no trajectory here, whatever its ID
+		}
 		leaf, left := b.spawnLeaf(sp)
 		ref := b.subagentRef(sp.link, leaf)
 		if len(left) > 0 {
