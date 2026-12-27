@@ -87,7 +87,10 @@ type TraceStep struct {
 	Link   *LinkEntry
 	CallID string
 	// Session and Point are the session and the entry reached, each empty
-	// when nothing names it.
+	// when nothing names it. A step with a Session, no Point and no Err is
+	// of a call's output that holds none of the callee's words, such as the
+	// line that says its work has begun: what the callee said came in, if at
+	// all, at an entry that has a step of its own.
 	Session string
 	Point   string
 	// Seen says the point is on a path the list walks elsewhere, so what
@@ -135,7 +138,10 @@ type TraceWords struct {
 // links, to the outcome of the judge that names the link's target, and the
 // header's base and parent_session. A link carrying a url names a callee
 // in another system, so a session beside it is that system's word and is
-// never resolved: the step has [ErrChildElsewhere]. A call with no callee
+// never resolved: the step has [ErrChildElsewhere]. It has not when the host
+// started the callee and serves it itself: a link with a spawn_id names the
+// session, and that session holds an input whose trigger, of one of the
+// Callers, says that this one sent it by the link's call. A call with no callee
 // recorded is no step, since a tool need not run a model, unless its work
 // went on after its turn ([ErrNoCallee]). parent_session leads to the link
 // that started the session, which is taken for the source of the first
@@ -258,6 +264,7 @@ func (t *tracer) walk(s *Session, at int) {
 		named    = map[string]bool{}       // sessions a parents names
 		claimed  = map[string]bool{}       // calls with a claim
 		spawned  = map[string]bool{}       // sessions of the host's own a link names
+		children []string                  // those, in order
 		told     = map[string]bool{}       // calls whose work a step accounts for
 		asked    = ""                      // the first input of the session's own a caller sent
 		fresh    []Entry
@@ -284,6 +291,7 @@ func (t *tracer) walk(s *Session, at int) {
 					last[v.CallID] = v
 				} else if v.URL == "" {
 					spawned[v.Session] = true
+					children = append(children, v.Session)
 				}
 			}
 		case *CustomEntry:
@@ -336,11 +344,23 @@ func (t *tracer) walk(s *Session, at int) {
 		// What a callee in another system claims for its call's output is a
 		// step of its own; a report beside it, by from_link, is another.
 		if link != nil && !pointed && (link.URL == "" || !claimed[link.CallID] || item != nil && item.FromLink != "") {
-			t.step(st.along(link), nil)
+			p := st.along(link)
+			here := link.URL != "" && t.servedHere(s, link, children, &p)
+			if here {
+				named[p.Session] = true // its spawn link is no step beside this
+			}
+			_, output := item.Item.(*openresponses.FunctionCallOutput)
+			if output && (here || p.Err == nil && isInterim(item)) {
+				// No word of the callee's is in it. An event has some.
+				_, p.Err = t.session(p.Session)
+				t.steps = append(t.steps, p)
+			} else {
+				t.step(p, nil)
+			}
 		}
 		switch v := e.(type) {
 		case *ItemEntry:
-			switch _, interim := InterimOf(v.Item); {
+			switch {
 			case link != nil:
 			case v.FromLink != "":
 				// It names no link of a callee on the path: none at all,
@@ -348,7 +368,7 @@ func (t *tracer) walk(s *Session, at int) {
 				p := st
 				p.Edge, p.Err = TraceCallee, ErrNoCallee
 				t.step(p, nil)
-			case (interim || lateWork(v)) && last[st.CallID] == nil && !told[st.CallID]:
+			case (isInterim(v) || lateWork(v)) && last[st.CallID] == nil && !told[st.CallID]:
 				told[st.CallID] = true // once, at the latest item of the call
 				p := st
 				p.Edge, p.Err = TraceCallee, ErrNoCallee
@@ -434,6 +454,35 @@ func (t *tracer) walk(s *Session, at int) {
 			t.step(up, func(parent *Session) string { return linkTo(parent, self) })
 		}
 	}
+}
+
+// servedHere reports whether the callee of l, a link of s with a url, is one
+// of children, the sessions the host started, and makes st a step to it.
+func (t *tracer) servedHere(s *Session, l *LinkEntry, children []string, st *TraceStep) bool {
+	for _, id := range children {
+		child, err := t.session(id)
+		if err != nil {
+			continue
+		}
+		for _, e := range child.Entries() {
+			it, ok := e.(*ItemEntry)
+			if !ok || !t.sent(it) || triggerWord(it.Source, "call") != l.CallID {
+				continue
+			}
+			// A link on a fork's prefix is of the work of its origin.
+			if by := triggerWord(it.Source, "session"); by == s.ID() || by != "" && by == s.Header().ParentSession && s.Prefix(l.ID) {
+				st.Session, st.Err = id, nil
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// isInterim reports whether an item is the output of a call whose work goes on.
+func isInterim(e *ItemEntry) bool {
+	_, ok := InterimOf(e.Item)
+	return ok
 }
 
 // along is st following l with no point named.

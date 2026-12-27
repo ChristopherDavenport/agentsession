@@ -226,6 +226,44 @@ func TestTrace(t *testing.T) {
 			w.event(s, "said", "link")
 			w.output(s, "out", "k")
 		}, []string{"1 said subsession /" + elsewhere, "1 claim claim ours/e" + claimed}},
+		{"an agent of the host's own, served at a url", func(w *traceWorld, s *Session) {
+			c := w.session(Header{ID: "c", ParentSession: "s", SpawnedBy: "sp"})
+			w.sent(c, "task", caller("s", "k"))
+			answer := w.say(c, "answer")
+			w.add(s, "spawn", NewSpawnLink("c", "sp"))
+			w.call(s, "k")
+			w.add(s, "link", NewCalleeSubsessionLink("k", remote))
+			started := openresponses.NewFunctionCallOutput("k", "working")
+			MarkInterim(started, "t")
+			w.add(s, "working", NewItemEntry(started))
+			w.event(s, "said", "link")
+			w.late(s, "late", "k", EntryRef{Session: "c", Entry: answer})
+			w.call(s, "x")
+			cancel := NewItemEntry(openresponses.NewFunctionCallOutput("x", "asked to stop"))
+			cancel.FromLink = w.ids["link"]
+			w.add(s, "cancel", cancel)
+			// The same url, by a call that no session here was sent.
+			w.call(s, "k2")
+			w.add(s, "link2", NewCalleeSubsessionLink("k2", remote))
+			w.output(s, "out2", "k2")
+		}, []string{"1 out2 subsession /" + elsewhere, "1 cancel subsession c/", "1 late parents c/answer", "1 said subsession c/" + noPoint, "1 working subsession c/"}},
+		{"an agent of the host's own that has said nothing yet", func(w *traceWorld, s *Session) {
+			w.sent(w.session(Header{ID: "c", ParentSession: "s", SpawnedBy: "sp"}), "task", caller("s", "k"))
+			w.add(s, "spawn", NewSpawnLink("c", "sp"))
+			w.call(s, "k")
+			w.add(s, "link", NewCalleeSubsessionLink("k", remote))
+			started := openresponses.NewFunctionCallOutput("k", "working")
+			MarkInterim(started, "t")
+			w.add(s, "working", NewItemEntry(started))
+		}, []string{"1 working subsession c/"}},
+		{"a session held here whose work goes on", func(w *traceWorld, s *Session) {
+			w.say(w.session(Header{ID: "c"}), "task")
+			w.call(s, "k")
+			w.add(s, "link", NewSubsessionLink("c", "k"))
+			started := openresponses.NewFunctionCallOutput("k", "working")
+			MarkInterim(started, "")
+			w.add(s, "working", NewItemEntry(started))
+		}, []string{"1 working subsession c/"}},
 		{"a call that reads the work of another", func(w *traceWorld, s *Session) {
 			w.call(s, "k")
 			w.add(s, "link", NewCalleeSubsessionLink("k", remote))

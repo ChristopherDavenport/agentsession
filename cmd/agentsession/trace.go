@@ -68,7 +68,7 @@ func trace(args []string, stdout, stderr io.Writer) error {
 	checked := map[string]bool{}
 	for _, st := range steps {
 		printStep(stdout, st)
-		if *requests && st.Err == nil && !st.Seen {
+		if *requests && st.Err == nil && !st.Seen && st.Point != "" {
 			printRequests(stdout, held[st.Session], st, checked)
 		}
 	}

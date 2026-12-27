@@ -41,7 +41,10 @@ versions may break the API.
   Where the trail stops the step's `Err` says why: `ErrChildElsewhere`,
   `ErrNoSession`, `ErrNoPoint`, `ErrNoEntry`, `ErrNotTaken`,
   `ErrNoCallee`, `ErrNoCaller` or `ErrClaimed`. A link carrying a `url`
-  is never resolved to a session held here. `TraceWords` names what
+  is never resolved to a session held here, but where the host started the
+  callee and serves it itself, which that session's own input says. An
+  output that holds none of the callee's words, as the line that its work has
+  begun, is a step to the session with no point and no `Err`. `TraceWords` names what
   the format leaves to the writer: the namespaces of the `custom` entries
   that hold points a callee claimed, in the `origins` of their data
   (`Claims`), and the trigger kinds that say another agent sent an input
