@@ -61,7 +61,7 @@ func (w *traceWorld) late(s *Session, name, call string, parents ...EntryRef) st
 	return w.add(s, name, e)
 }
 
-var traceReasons = []error{ErrNothingPublished, ErrChildElsewhere, ErrNoSession, ErrNoPoint, ErrNoEntry, ErrNotTaken, ErrClaimed}
+var traceReasons = []error{ErrChildElsewhere, ErrNoSession, ErrNoPoint, ErrNoEntry, ErrNotTaken, ErrNoCallee, ErrNoCaller, ErrClaimed}
 
 // render gives a step as "<depth> <entry> <edge> <session>/<point>", with
 // "seen" or the reason it stops.
@@ -94,12 +94,13 @@ func (w *traceWorld) render(st TraceStep) string {
 // stops. Every world is traced from the leaf of the session "s".
 func TestTrace(t *testing.T) {
 	const (
-		nothing   = " STOP done in another system, which published no session"
 		elsewhere = " STOP delegated session held in another system"
 		noSession = " STOP no such session"
 		noPoint   = " STOP no point named in the session"
 		noEntry   = " STOP no such entry"
 		notTaken  = " STOP no output on the path is this callee's"
+		noCallee  = " STOP work that went on after its call, with no callee recorded"
+		noCaller  = " STOP nothing names the call the message came from"
 		claimed   = " STOP claimed, not verified"
 	)
 	remote := Callee{URL: "https://x", Task: "t", Context: "c"}
@@ -138,7 +139,7 @@ func TestTrace(t *testing.T) {
 			w.call(s, "k")
 			w.add(s, "link", NewCalleeSubsessionLink("k", remote))
 			w.output(s, "out", "k")
-		}, []string{"1 out subsession /" + nothing}},
+		}, []string{"1 out subsession /" + elsewhere}},
 		{"another system that names a session held here", func(w *traceWorld, s *Session) {
 			w.say(w.session(Header{ID: "ours"}), "our words")
 			c := remote
@@ -150,13 +151,13 @@ func TestTrace(t *testing.T) {
 		{"an agent of the host's: a spawn link, and a link a call", func(w *traceWorld, s *Session) {
 			c := w.session(Header{ID: "c", ParentSession: "s", SpawnedBy: "sp"})
 			w.say(c, "task")
-			answer := w.say(c, "answer")
+			answer := w.add(c, "answer", NewItemEntry(openresponses.AssistantText("answer")))
 			w.add(s, "spawn", NewSpawnLink("c", "sp"))
 			w.call(s, "k")
 			w.add(s, "link", NewCalleeSubsessionLink("k", remote))
 			w.output(s, "interim", "k")
 			w.late(s, "late", "k", EntryRef{Session: "c", Entry: answer})
-		}, []string{"1 late parents c/answer", "1 interim subsession /" + nothing}},
+		}, []string{"1 late parents c/answer", "1 interim subsession /" + elsewhere}},
 		{"an agent of the host's: the spawn link alone", func(w *traceWorld, s *Session) {
 			w.say(w.session(Header{ID: "c", ParentSession: "s", SpawnedBy: "sp"}), "task")
 			w.add(s, "spawn", NewSpawnLink("c", "sp"))
@@ -194,7 +195,51 @@ func TestTrace(t *testing.T) {
 			e := NewItemEntry(openresponses.UserText("told"))
 			e.FromLink = "ghost"
 			w.add(s, "told", e)
-		}, []string{"1 told from_link s/ghost" + noEntry}},
+		}, []string{"1 told callee /" + noCallee}},
+		{"a from_link that names a cancel notice", func(w *traceWorld, s *Session) {
+			w.call(s, "k")
+			link := NewPeerLink("k", remote)
+			w.add(s, "link", link)
+			e := NewItemEntry(openresponses.UserText("told"))
+			e.FromLink = w.add(s, "notice", NewCancelSentLink(link))
+			w.add(s, "told", e)
+		}, []string{"1 told callee /" + noCallee, "1 link peer /" + notTaken}},
+		{"a background command, or a callee no one linked", func(w *traceWorld, s *Session) {
+			w.call(s, "k")
+			out := openresponses.NewFunctionCallOutput("k", "started")
+			MarkInterim(out, "")
+			w.add(s, "interim", NewItemEntry(out))
+			w.call(s, "k2")
+			w.output(s, "plain", "k2")
+			w.late(s, "late", "k")
+		}, []string{"1 late callee /" + noCallee}},
+		{"work whose result is not in yet", func(w *traceWorld, s *Session) {
+			w.call(s, "k")
+			out := openresponses.NewFunctionCallOutput("k", "started")
+			MarkInterim(out, "")
+			w.add(s, "interim", NewItemEntry(out))
+		}, []string{"1 interim callee /" + noCallee}},
+		{"a callee trigger with no link", func(w *traceWorld, s *Session) {
+			w.call(s, "k")
+			w.output(s, "ack", "k")
+			e := NewItemEntry(openresponses.UserText("told"))
+			e.Source = NewCalleeTrigger("k", "")
+			w.add(s, "told", e)
+		}, []string{"1 told callee /" + noCallee}},
+		{"late work with a point and no link", func(w *traceWorld, s *Session) {
+			answer := w.say(w.session(Header{ID: "c"}), "answer")
+			w.call(s, "k")
+			out := openresponses.NewFunctionCallOutput("k", "started")
+			MarkInterim(out, "")
+			w.add(s, "interim", NewItemEntry(out))
+			w.late(s, "late", "k", EntryRef{Session: "c", Entry: answer})
+		}, []string{"1 late parents c/answer"}},
+		{"a url link and a point in a session no spawn link names", func(w *traceWorld, s *Session) {
+			w.say(w.session(Header{ID: "ours"}), "our words")
+			w.call(s, "k")
+			w.add(s, "link", NewCalleeSubsessionLink("k", remote))
+			w.output(s, "out", "k", EntryRef{Session: "ours", Entry: w.ids["our words"]})
+		}, []string{"1 out parents ours/our words", "1 out subsession /" + elsewhere}},
 		{"a callee trigger from before late outputs", func(w *traceWorld, s *Session) {
 			w.call(s, "k")
 			w.output(s, "ack", "k")
@@ -202,7 +247,7 @@ func TestTrace(t *testing.T) {
 			e := NewItemEntry(openresponses.UserText("told"))
 			e.Source = NewCalleeTrigger("k", "")
 			w.add(s, "told", e)
-		}, []string{"1 told subsession /" + nothing}},
+		}, []string{"1 told subsession /" + elsewhere}},
 		{"a judge, at its outcome", func(w *traceWorld, s *Session) {
 			a := w.say(s, "a")
 			j, err := Fork(s, a, Header{ID: "j"})
@@ -248,7 +293,7 @@ func TestTrace(t *testing.T) {
 				w.t.Fatal(err)
 			}
 			w.add(s, "fold", c)
-		}, []string{"1 out subsession /" + nothing}},
+		}, []string{"1 out subsession /" + elsewhere}},
 		{"a copied conversation", func(w *traceWorld, s *Session) {
 			o := w.session(Header{ID: "o"})
 			for _, n := range []string{"one", "two", "three"} {
@@ -271,7 +316,22 @@ func TestTrace(t *testing.T) {
 			w.say(p, "after")
 			w.held["s"] = w.session(Header{ID: "s", ParentSession: "p", SpawnedBy: "k"})
 			w.say(w.held["s"], "task")
-		}, []string{"1 header parent_session p/link", "2 link subsession s/" + notTaken}},
+		}, []string{"1 header parent_session p/link"}},
+		{"a child's later messages", func(w *traceWorld, s *Session) {
+			p := w.session(Header{ID: "p"})
+			w.say(p, "ask")
+			w.add(p, "spawn", NewSpawnLink("s", "sp"))
+			s = w.session(Header{ID: "s", ParentSession: "p", SpawnedBy: "sp"})
+			sent := func(name string, by *Trigger) {
+				e := NewItemEntry(openresponses.UserText(name))
+				e.Source = by
+				w.add(s, name, e)
+			}
+			sent("first", &Trigger{Kind: "acme"})
+			sent("second", &Trigger{Kind: "acme"})
+			sent("typed", &Trigger{Kind: TriggerHuman})
+			sent("third", nil)
+		}, []string{"1 third message /" + noCaller, "1 second message /" + noCaller, "1 header parent_session p/spawn"}},
 		{"depth of two, a shared child and a cycle", func(w *traceWorld, s *Session) {
 			w.say(s, "start")
 			d := w.session(Header{ID: "d"})
@@ -344,52 +404,6 @@ func TestTraceFork(t *testing.T) {
 		}
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("trace of %s = %q, want %q", w.names[at.entry], got, want)
-		}
-	}
-}
-
-// TestTraceResponses: each request on the way is checked against its
-// hash once, the one that made an output item among them, though its
-// response is written after the item.
-func TestTraceResponses(t *testing.T) {
-	w := &traceWorld{t: t, held: map[string]*Session{}, names: map[string]string{}, ids: map[string]string{}}
-	s := w.session(Header{ID: "s"})
-	respond := func(name string, hash func(r *ResponseEntry)) string {
-		out := NewItemEntry(openresponses.AssistantText(name))
-		out.ResponseID = name
-		id := w.add(s, name+" text", out)
-		r := &ResponseEntry{ResponseID: name}
-		hash(r)
-		w.add(s, name, r)
-		return id
-	}
-	w.say(s, "ask")
-	respond("good", func(r *ResponseEntry) {
-		h, err := s.RequestHashFor("", r)
-		if err != nil {
-			t.Fatal(err)
-		}
-		r.RequestHash = h
-	})
-	respond("bare", func(*ResponseEntry) {})
-	item := respond("bad", func(r *ResponseEntry) { r.RequestHash = HashPrefix + strings.Repeat("0", 64) })
-	respond("after", func(*ResponseEntry) {})
-
-	steps, err := Trace(s, item, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := []struct {
-		name string
-		err  error
-	}{{"good", nil}, {"bare", ErrNoHash}, {"bad", ErrHashMismatch}}
-	got := steps[0].Responses
-	if len(steps) != 1 || len(got) != len(want) {
-		t.Fatalf("steps = %+v, want one with %d responses", steps, len(want))
-	}
-	for i, r := range got {
-		if w.names[r.Entry] != want[i].name || !errors.Is(r.Err, want[i].err) {
-			t.Errorf("response %d = %s, %v; want %s, %v", i, w.names[r.Entry], r.Err, want[i].name, want[i].err)
 		}
 	}
 }

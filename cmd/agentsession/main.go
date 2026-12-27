@@ -4,7 +4,7 @@
 // from before per-session logs.
 //
 //	agentsession show <file> | <cas-root> <id> [-leaf id] [-v] [-f]
-//	agentsession trace <file> | <cas-root> <id> [entry] [-claims ns]...
+//	agentsession trace <file> | <cas-root> <id> [entry] [-claims ns]... [-requests]
 //	agentsession verify <file> | <cas-root> [id]
 //	agentsession export <file> | <cas-root> <id> -out dir [-redact-home] [-redact-env] [-secret VALUE]...
 //	agentsession list <root> [-cwd path] [-parent id] [-limit n]
@@ -22,8 +22,10 @@
 // trace walks back from an entry, the session's leaf by default, to
 // every other session and point that fed it, one line an edge, indented
 // by depth, and says where the trail stops and why. The other sessions
-// are read from the same store, or from beside the file. It exits 1 only
-// when it cannot read the session or find the entry.
+// are read from the same store, or from beside the file. With -requests
+// it also checks the request of every response on the way against its
+// hash. It exits 1 only when it cannot read the session or find the
+// entry.
 //
 // Every command but repair and migrate opens what it reads read-only. show, verify
 // and export read a file directly and never take its lock; given a cas

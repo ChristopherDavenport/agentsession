@@ -17,8 +17,13 @@ const (
 	TraceParents = "parents"
 	// TraceCopiedFrom: the item was copied from the point.
 	TraceCopiedFrom = "copied_from"
-	// TraceFromLink: the item's from_link names no link on its path.
-	TraceFromLink = "from_link"
+	// TraceCallee: the item brings in work that went on after its call's
+	// turn, by its interim or late member, its callee trigger or its
+	// from_link, and names no callee.
+	TraceCallee = "callee"
+	// TraceMessage: the item is a later message of whoever started the
+	// session, or of another caller.
+	TraceMessage = "message"
 	// TraceBranchSummary: the summary was made from the branch ending at
 	// the point.
 	TraceBranchSummary = "branch_summary"
@@ -35,18 +40,23 @@ const (
 
 // Why a trail stops, beside [ErrNoSession] (the session named is not
 // held), [ErrNoEntry] (the session is held and holds no such entry) and
-// [ErrChildElsewhere] (the session named is another system's, by that
-// system's word).
+// [ErrChildElsewhere] (the work was done in another system: the step's
+// Session is what that system says its session is, empty when it
+// published none).
 var (
-	// ErrNothingPublished: the work was done in another system, which
-	// named no session.
-	ErrNothingPublished = errors.New("agentsession: done in another system, which published no session")
 	// ErrNoPoint: the session is known, and nothing says which entry of
 	// it was taken.
 	ErrNoPoint = errors.New("agentsession: no point named in the session")
 	// ErrNotTaken: no output on the path came from the link's callee: the
 	// call was still open, was given up, or was answered by another.
 	ErrNotTaken = errors.New("agentsession: no output on the path is this callee's")
+	// ErrNoCallee: the work went on after its call's turn, and the path
+	// holds no link that names who did it. It is no fault: a command left
+	// running in the background, which runs no model, looks the same.
+	ErrNoCallee = errors.New("agentsession: work that went on after its call, with no callee recorded")
+	// ErrNoCaller: a message came after the one the session was started
+	// with, and nothing says which call, or which session, sent it.
+	ErrNoCaller = errors.New("agentsession: nothing names the call the message came from")
 	// ErrClaimed: the point is a callee's claim, which the writer of the
 	// record did not verify.
 	ErrClaimed = errors.New("agentsession: claimed, not verified")
@@ -79,25 +89,19 @@ type TraceStep struct {
 	Seen bool
 	// Err says why the trail stops here, nil when it does not.
 	Err error
-	// Responses are the model calls on the path to the point, and the one
-	// that made it, that no step before lists.
-	Responses []TracedResponse
-}
-
-// TracedResponse is a response entry, and what [Session.Verify] says of
-// its request: nil when the request rebuilt from the path is the one
-// hashed, [ErrNoHash] when the response recorded no hash to check.
-type TracedResponse struct {
-	Entry string
-	Err   error
 }
 
 // Trace walks back from an entry of s to every other session and point
 // that fed it: a list in depth-first order, the entry first, then what
 // each entry of its path took in, the latest first. Where the trail stops
-// the step says why. An entry's own path is what it holds, so what a
-// compaction folded is walked with the rest, and no entry is walked twice,
-// in whichever sessions it is held.
+// the step says why. No entry is walked twice, in whichever sessions it is
+// held.
+//
+// The walk is of paths, and not of the requests built from them. What a
+// compaction folded and what an omit left out is walked with the rest, and
+// so is what came in after the last request: the list may show more than
+// one request held, and never less. [Session.Verify] says whether the
+// request of a response on the way can be rebuilt.
 //
 // It follows parents, copied_from, a branch summary's from, the subsession
 // and peer links of the path, each from the output it answered or the late
@@ -106,7 +110,10 @@ type TracedResponse struct {
 // header's base and parent_session. A link carrying a url names a callee
 // in another system, so a session beside it is that system's word and is
 // never resolved: the step has [ErrChildElsewhere]. A call with no callee
-// recorded is no step, since a tool need not run a model.
+// recorded is no step, since a tool need not run a model, unless its work
+// went on after its turn ([ErrNoCallee]). parent_session leads to the link
+// that started the session, which is taken for the source of its first
+// message; each later one is a step with [ErrNoCaller].
 //
 // resolve returns the session with an ID, and nil and no error for one it
 // does not hold, as for [DelegatedWork]; a nil resolve holds none but s.
@@ -121,8 +128,7 @@ func Trace(s *Session, entry string, resolve func(id string) (*Session, error), 
 	t := &tracer{
 		resolve: resolve, claims: claims,
 		held: map[string]*Session{s.ID(): s},
-		seen: map[string]bool{}, headers: map[string]bool{}, checked: map[string]bool{},
-		copies: map[copyEnd]bool{},
+		seen: map[string]bool{}, headers: map[string]bool{}, copies: map[copyEnd]bool{},
 	}
 	t.step(TraceStep{Session: s.ID(), Point: entry}, nil)
 	return t.steps, nil
@@ -135,7 +141,6 @@ type tracer struct {
 	held    map[string]*Session // the sessions resolved
 	seen    map[string]bool     // the entries walked
 	headers map[string]bool     // the sessions whose header was followed
-	checked map[string]bool     // the responses listed
 	copies  map[copyEnd]bool    // the copies that lead nowhere, listed once
 }
 
@@ -214,9 +219,8 @@ func (t *tracer) step(st TraceStep, find func(*Session) string) {
 // walk lists what fed the point of the step at index at, an entry of s.
 func (t *tracer) walk(s *Session, at int) {
 	self, h := s.ID(), s.Header()
-	point, depth := t.steps[at].Point, t.steps[at].Depth+1
+	from, point, depth := t.steps[at].From, t.steps[at].Point, t.steps[at].Depth+1
 	path := s.Path(point)
-	t.steps[at].Responses = t.responses(s, path)
 
 	// Which link brought in each item, and what the path says of others.
 	var (
@@ -227,6 +231,9 @@ func (t *tracer) walk(s *Session, at int) {
 		taken    = map[string]bool{}       // links an item came by
 		named    = map[string]bool{}       // sessions a parents names
 		claimed  = map[string]bool{}       // calls with a claim
+		spawned  = map[string]bool{}       // sessions of the host's own a link names
+		told     = map[string]bool{}       // calls whose work a step accounts for
+		asked    = ""                      // the first message of the session's own
 		fresh    []Entry
 	)
 	for _, c := range Callees(path) {
@@ -249,14 +256,22 @@ func (t *tracer) walk(s *Session, at int) {
 				links[v.ID] = v
 				if v.CallID != "" {
 					last[v.CallID] = v
+				} else if v.URL == "" {
+					spawned[v.Session] = true
 				}
 			}
 		case *CustomEntry:
 			if v.CallID != "" && slices.Contains(t.claims, v.NS) {
-				claimed[v.CallID] = true
+				claimed[v.CallID], told[v.CallID] = true, true
 			}
 		case *ItemEntry:
+			if asked == "" && message(v) && !s.Prefix(v.ID) {
+				asked = v.ID
+			}
 			call, late := broughtBy(v)
+			if slices.ContainsFunc(v.Parents, func(r EntryRef) bool { return r.Session != "" }) {
+				told[call] = true
+			}
 			l := answered[call]
 			switch {
 			case v.FromLink != "":
@@ -284,22 +299,40 @@ func (t *tracer) walk(s *Session, at int) {
 			p.Edge, p.Session, p.Point = TraceParents, r.Session, r.Entry
 			if r.Session == "" {
 				p.Session = self
-			} else if link != nil && (link.URL != "" || link.Session == r.Session) {
+			} else if link != nil && (link.Session == r.Session && link.URL == "" || link.URL != "" && spawned[r.Session]) {
+				// A link with a url names no session of ours: the point
+				// is its callee's when a link of the host's own names
+				// the session.
 				p.Link, pointed = link, true
 			}
 			t.step(p, nil)
 		}
-		// A callee in another system published nothing, or its claim is a
-		// step of its own.
+		// What a callee in another system claims is a step of its own.
 		if link != nil && !pointed && (link.URL == "" || !claimed[link.CallID]) {
 			t.step(st.along(link), nil)
 		}
 		switch v := e.(type) {
 		case *ItemEntry:
-			if v.FromLink != "" && link == nil {
+			switch _, interim := InterimOf(v.Item); {
+			case link != nil:
+			case v.FromLink != "":
+				// It names no link of a callee on the path: none at all,
+				// or a cancel notice.
 				p := st
-				p.Edge, p.Session, p.Point = TraceFromLink, self, v.FromLink
-				p.Err = fmt.Errorf("%w: %s", ErrNoEntry, v.FromLink)
+				p.Edge, p.Err = TraceCallee, ErrNoCallee
+				t.step(p, nil)
+			case (interim || lateWork(v)) && last[st.CallID] == nil && !told[st.CallID]:
+				told[st.CallID] = true // once, at the latest item of the call
+				p := st
+				p.Edge, p.Err = TraceCallee, ErrNoCallee
+				t.step(p, nil)
+			case h.SpawnedBy != "" && message(v) && v.ID != asked && !s.Prefix(v.ID) && len(v.Parents) == 0:
+				// The seam for a trigger that names its caller: with the
+				// members that hold the session and the call read here,
+				// the step has that Session and CallID, and its point is
+				// the function call of that call_id.
+				p := st
+				p.Edge, p.Err = TraceMessage, ErrNoCaller
 				t.step(p, nil)
 			}
 			if c := v.CopiedFrom; c != nil {
@@ -326,6 +359,8 @@ func (t *tracer) walk(s *Session, at int) {
 			}
 		case *LinkEntry:
 			switch {
+			case v.Session != "" && v.Session == from:
+				// The link of the session the walk came from.
 			case v.Rel == RelJudgedBy:
 				p := st.along(v)
 				t.step(p, func(judge *Session) string { return outcomeOn(judge, v.Target) })
@@ -366,38 +401,8 @@ func (st TraceStep) along(l *LinkEntry) TraceStep {
 	st.Edge, st.Link, st.CallID, st.Session = l.Rel, l, l.CallID, l.Session
 	if l.callee() && l.URL != "" {
 		st.Err = ErrChildElsewhere
-		if l.Session == "" {
-			st.Err = ErrNothingPublished
-		}
 	}
 	return st
-}
-
-// responses returns the responses on path not listed before, and the one
-// that made the item path ends at, which is written after it.
-func (t *tracer) responses(s *Session, path []Entry) []TracedResponse {
-	var out []TracedResponse
-	add := func(id string) {
-		if !t.checked[id] {
-			t.checked[id] = true
-			out = append(out, TracedResponse{Entry: id, Err: s.Verify(id)})
-		}
-	}
-	for _, e := range path {
-		if r, ok := e.(*ResponseEntry); ok {
-			add(r.ID)
-		}
-	}
-	end := path[len(path)-1]
-	if it, ok := end.(*ItemEntry); ok && it.ResponseID != "" {
-		for _, e := range s.Entries() {
-			if r, ok := e.(*ResponseEntry); ok && r.ResponseID == it.ResponseID && slices.Contains(s.Path(r.ID), end) {
-				add(r.ID)
-				break
-			}
-		}
-	}
-	return out
 }
 
 // broughtBy returns the call whose work an item brings in, by its output
@@ -411,6 +416,22 @@ func broughtBy(e *ItemEntry) (call string, late bool) {
 		return e.Source.Ref, true
 	}
 	return "", false
+}
+
+// lateWork reports whether an item brings in what its call handed back
+// after the call's turn.
+func lateWork(e *ItemEntry) bool {
+	_, late := broughtBy(e)
+	return late
+}
+
+// message reports whether an item is a message sent to the session that
+// neither a person wrote nor the harness composed from what the entry
+// names.
+func message(e *ItemEntry) bool {
+	m, ok := e.Item.(*openresponses.Message)
+	return ok && m.Role == openresponses.RoleUser && e.CopiedFrom == nil && e.FromLink == "" && e.Layers() == nil &&
+		(e.Source == nil || e.Source.Kind != TriggerHuman && e.Source.Kind != TriggerCallee)
 }
 
 // outcomeOn returns the last outcome of judge on the entry target, "" for

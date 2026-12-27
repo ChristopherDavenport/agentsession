@@ -359,10 +359,12 @@ agentsession migrate ~/.agent/cas          # migrate a cas store v0.0.15 or earl
 
 `trace` prints what `agentsession.Trace` finds: one line for each edge
 that leads from the entry, and from what fed it in turn, to another
-session or branch, indented by depth, with the requests on the way that
-do not match their recorded hash. A trail that stops says why: the work
-was done in another system, the session is not held, or no entry of it
-was named. `-claims NS` names a namespace whose `custom` entries hold a
+session or branch, indented by depth. A trail that stops says why: the
+work was done in another system, the session is not held, or no entry of
+it was named, among others. The walk is of the whole path, what a
+compaction folded and an `omit` left out included, so it may show more
+than one request held, never less. `-requests` also checks the request of
+each response on the way against its recorded hash. `-claims NS` names a namespace whose `custom` entries hold a
 point a callee claimed and the writer did not verify. The other sessions
 are found in the same store, or beside the file.
 
