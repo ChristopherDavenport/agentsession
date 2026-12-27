@@ -344,6 +344,7 @@ go install github.com/ChristopherDavenport/agentsession/cmd/agentsession@latest
 agentsession show session.jsonl            # entries in file order, then the context at the leaf
 agentsession show session.jsonl -leaf ID   # the context at another entry
 agentsession show session.jsonl -v         # with the data of custom and extension entries
+agentsession trace session.jsonl ID        # the sessions and entries that fed an entry, the leaf by default, and where the trail stops
 agentsession verify session.jsonl          # rebuild every request and check its hash
 agentsession export session.jsonl -out dir -secret "$OPENAI_API_KEY" -redact-home
 agentsession list ~/.agent/sessions        # a jsonl store's sessions, newest first
@@ -355,6 +356,15 @@ agentsession repair ~/.agent/cas ID -dry-run   # what a repair of a damaged sess
 agentsession repair ~/.agent/cas ID        # rewrite it from the records that read, keeping the old log
 agentsession migrate ~/.agent/cas          # migrate a cas store v0.0.15 or earlier wrote
 ```
+
+`trace` prints what `agentsession.Trace` finds: one line for each edge
+that leads from the entry, and from what fed it in turn, to another
+session or branch, indented by depth, with the requests on the way that
+do not match their recorded hash. A trail that stops says why: the work
+was done in another system, the session is not held, or no entry of it
+was named. `-claims NS` names a namespace whose `custom` entries hold a
+point a callee claimed and the writer did not verify. The other sessions
+are found in the same store, or beside the file.
 
 `verify` exits 1 on a file with a header and no entries, since nothing
 was checked, and on a mismatch, a truncated final line, a run end that

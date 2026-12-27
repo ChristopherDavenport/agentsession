@@ -5,6 +5,21 @@ All user-visible changes to this library. The format follows
 uses [Semantic Versioning](https://semver.org/); before v1.0.0 minor
 versions may break the API.
 
+## Unreleased
+
+- **Added: `Trace`, the walk back from an entry.** `Trace(s, entry,
+  resolve, claims...)` lists every other session and point that fed an
+  entry (`TraceStep`), depth first, along `parents`, `subsession`, `peer`
+  and `judged_by` links, `copied_from`, a branch summary's `from` and the
+  header's `base` and `parent_session`, with the edge that led there and
+  the state of each request on the way (`TracedResponse`). Where the
+  trail stops the step's `Err` says why: `ErrNothingPublished`,
+  `ErrChildElsewhere`, `ErrNoSession`, `ErrNoPoint`, `ErrNoEntry`,
+  `ErrNotTaken` or `ErrClaimed`. A link carrying a `url` is never
+  resolved to a session held here. `claims` names the namespaces of the
+  `custom` entries that hold a point a callee claimed.
+- **Added: `agentsession trace <session> [entry]`** prints it.
+
 ## v0.0.48 - 2026-12-18
 
 - **Breaking (format): Format 0.27 (RFC 0001, draft 0.27).** `Format`

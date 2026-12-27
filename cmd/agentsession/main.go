@@ -4,6 +4,7 @@
 // from before per-session logs.
 //
 //	agentsession show <file> | <cas-root> <id> [-leaf id] [-v] [-f]
+//	agentsession trace <file> | <cas-root> <id> [entry] [-claims ns]...
 //	agentsession verify <file> | <cas-root> [id]
 //	agentsession export <file> | <cas-root> <id> -out dir [-redact-home] [-redact-env] [-secret VALUE]...
 //	agentsession list <root> [-cwd path] [-parent id] [-limit n]
@@ -17,6 +18,12 @@
 // it, until interrupted: a session a harness is writing, watched from
 // beside it, in a cas store or in a jsonl store's layout, with nothing
 // held and nothing written.
+//
+// trace walks back from an entry, the session's leaf by default, to
+// every other session and point that fed it, one line an edge, indented
+// by depth, and says where the trail stops and why. The other sessions
+// are read from the same store, or from beside the file. It exits 1 only
+// when it cannot read the session or find the entry.
 //
 // Every command but repair and migrate opens what it reads read-only. show, verify
 // and export read a file directly and never take its lock; given a cas
@@ -78,6 +85,7 @@ const usage = `usage: agentsession <command> [flags] <arguments>
 commands:
   show    <session> [-leaf id] [-v]  print the entries and the context at a leaf
   show    <session> -f               then print each entry as it is written, until interrupted
+  trace   <session> [entry]          print the sessions and entries that fed an entry, and where the trail stops
   verify  <session>                  check every entry hash, request hash and record; in a cas store, every subsession link
   verify  <cas-root>                 check a whole cas store: logs, objects, sessions, records, links
   export  <session> -out dir         write ATIF documents for every leaf
@@ -113,6 +121,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 	switch args[0] {
 	case "show":
 		err = show(args[1:], stdout, stderr)
+	case "trace":
+		err = trace(args[1:], stdout, stderr)
 	case "verify":
 		err = verify(args[1:], stdout, stderr)
 	case "export":
