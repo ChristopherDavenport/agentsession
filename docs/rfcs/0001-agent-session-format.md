@@ -1417,9 +1417,9 @@ path `from` names, since the summary was made from that branch.
 
 A summary is a model's output, and every request after it rests on it,
 so a reader has to be able to say what the model that wrote it was sent.
-`request` MAY be on a `compaction` and on a `branch_summary`, since
-0.28: the request of the model call whose answer `summary` is, the last
-one where the harness asked again.
+`request` MAY be on a `compaction`, since 0.28: the request of the model
+call whose answer `summary` is, the last one where the harness asked
+again.
 
 ```json
 {"type":"compaction","id":"…","parent":"…","ts":"…",
@@ -1449,13 +1449,13 @@ for, so the member holds the rest, in the words the format has:
 
 A reader rebuilds the request so:
 
-1. Take the path the summary was made from: for a `compaction` the path
-   to its `parent`, for a `branch_summary` the path to its `from`.
+1. Take the path the summary was made from, the path to the compaction's
+   `parent`.
 2. Build the item list of that path by the context algorithm, an earlier
    compaction on it included, with no `omit` applied.
-3. For a `compaction`, leave out the items of the entries from
-   `first_kept` on. An earlier compaction's `summary` and `pinned` items
-   stay, wherever on the path it was written.
+3. Leave out the items of the entries from `first_kept` on. An earlier
+   compaction's `summary` and `pinned` items stay, wherever on the path
+   it was written.
 4. Apply `config`'s `omit` to what remains, as the `omit` in force at the
    end of the path (Items left out of the context). The one the path has
    in force does not apply.
@@ -1487,8 +1487,7 @@ encrypted item it returned says.
 `request` is a record member: it is part of no context and of no request
 after it, and RFC 0002's context hash leaves it out. A reader takes it by
 its form in a file of any minor, and keeps one in another form as a
-member it does not know. A `branch_summary` in a fork's prefix names a
-branch the fork does not hold, so its request is checked in the origin.
+member it does not know.
 
 ### `presentation`
 
@@ -4086,7 +4085,7 @@ entry wrote, a fold the budget forced carrying neither `requested` nor
 hashed and verifying, a successor whose first config carries the parts
 in force at its predecessor's leaf, an `untrusted` memory part and a
 `private` instruction file, each with its `trust`, so its path's trust
-holds both from its first entry, two folds and a branch summary that
+holds both from its first entry, two folds that
 record the request of their summary, each rebuilding to its hash, with a
 reasoning item left out, an image sent as a placeholder and an earlier
 summary and its pins among the input, a fold with no `request` beside
@@ -4141,8 +4140,7 @@ dispatches and decisions, environment, outcome and cross-session links.
 
 ## Changes since 0.27
 
-A record member of a `compaction` and a `branch_summary`. A 0.27 file is
-a 0.28 file that holds none, no hash changes, and the context algorithm
+A record member of a `compaction`. A 0.27 file is a 0.28 file that holds none, no hash changes, and the context algorithm
 is unchanged. A writer of 0.28 raises every file it appends to, as
 Versioning says, so every reader of 0.27 refuses those files until it is
 upgraded.

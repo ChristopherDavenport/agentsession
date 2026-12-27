@@ -123,8 +123,8 @@ type TraceWords struct {
 // compaction folded and what an omit left out is walked with the rest, and
 // so is what came in after the last request: the list may show more than
 // one request held, and never less. [Session.Verify] says whether the
-// request of a response on the way can be rebuilt, and that of a summary,
-// whose entry is the one a [TraceCompaction] or [TraceBranchSummary] step
+// request of a response on the way can be rebuilt, and that of a
+// compaction's summary, whose entry is the one a [TraceCompaction] step
 // names.
 //
 // It follows parents, copied_from, a branch summary's from, the subsession

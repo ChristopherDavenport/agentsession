@@ -408,8 +408,7 @@ func (h *Header) fill(now time.Time) {
 // [MemberLate]); a 0.25 file is a 0.26 file that holds neither. 0.27
 // adds a third member of that kind, is_error ([MemberIsError]); a 0.26
 // file is a 0.27 file that holds none. 0.28 adds the request member of a
-// compaction and a branch summary, the request that wrote the summary
-// ([SummaryRequest]); a 0.27 file is a 0.28 file that holds none, and it
+// compaction, the request that wrote its summary ([SummaryRequest]); a 0.27 file is a 0.28 file that holds none, and it
 // is read by its form in a file of any minor.
 const FormatMinor = 28
 

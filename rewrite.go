@@ -416,10 +416,12 @@ func (r *Rewriter) rewriteCore(e Entry) (Entry, error) {
 			}
 		}
 	}
-	if req, ok := out["request"].(map[string]any); ok && SummaryRequestOf(e) != nil {
+	if c, ok := e.(*CompactionEntry); ok && c.Request != nil {
 		// The original's hash names a request the rewrite no longer
 		// rebuilds: the redactor gives it one of its own.
-		delete(req, "request_hash")
+		if req, ok := out["request"].(map[string]any); ok {
+			delete(req, "request_hash")
+		}
 	}
 	back, err := entryFromJSON(e, out)
 	if err != nil {

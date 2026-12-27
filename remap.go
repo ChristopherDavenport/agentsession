@@ -326,7 +326,7 @@ var bodyMembers = map[string][]special{
 		{path: memberPath("pinned", "[]", "call_id"), role: roleCallID},
 		{path: memberPath("trust", "reads", "[]"), role: roleFixed, when: func(e Entry) bool { return e.(*CompactionEntry).Trust != nil }},
 	}),
-	TypeBranchSummary: joined(itemMembers("summary"), summaryRequestMembers, []special{
+	TypeBranchSummary: joined(itemMembers("summary"), []special{
 		{path: memberPath("from"), role: roleEntry},
 		{path: memberPath("trust", "reads", "[]"), role: roleFixed, when: func(e Entry) bool { return e.(*BranchSummaryEntry).Trust != nil }},
 	}),
@@ -412,17 +412,16 @@ func checkpointMembers(of func(Entry) *Settings, at ...string) []special {
 	})
 }
 
-// summaryRequestMembers are the members of a compaction's and a branch
-// summary's request that are not body text (RFC 0001, Request of a
-// summary, since 0.28).
+// summaryRequestMembers are the members of a compaction's request that are
+// not body text (RFC 0001, Request of a summary, since 0.28).
 var summaryRequestMembers = joined(itemMembers("request", "items", "[]"), checkpointMembers(func(e Entry) *Settings {
-	if r := SummaryRequestOf(e); r != nil {
+	if r := e.(*CompactionEntry).Request; r != nil {
 		return &r.Config
 	}
 	return nil
 }, "request", "config"), []special{
 	{path: memberPath("request", "items", "[]", "call_id"), role: roleCallID},
-	{path: memberPath("request", "request_hash"), role: roleHash, when: func(e Entry) bool { return SummaryRequestOf(e) != nil }},
+	{path: memberPath("request", "request_hash"), role: roleHash, when: func(e Entry) bool { return e.(*CompactionEntry).Request != nil }},
 })
 
 // headerMembers are the members of a header that are not text (RFC

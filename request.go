@@ -9,11 +9,11 @@ import (
 )
 
 // SummaryRequest is the request of the model call that wrote a
-// compaction's or a branch summary's summary (RFC 0001, Request of a
-// summary, since 0.28). Its input is the context the summary replaces,
-// which the path holds, so the member holds the rest of it: the settings,
-// among them what was left out or replaced, and the items added.
-// [Session.RequestContext] rebuilds it and [Session.Verify] checks it.
+// compaction's summary (RFC 0001, Request of a summary, since 0.28). Its
+// input is the context the summary replaces, which the path holds, so the
+// member holds the rest of it: the settings, among them what was left out
+// or replaced, and the items added. [Session.RequestContext] rebuilds it
+// and [Session.Verify] checks it.
 type SummaryRequest struct {
 	// Config is the settings the request was sent under, whole: none in
 	// force on the path is inherited. Its Omit is of the items before the
@@ -26,23 +26,6 @@ type SummaryRequest struct {
 	// RequestHash is the hash of the request, as a [ResponseEntry]'s is,
 	// empty when the writer cannot vouch that the path rebuilds it.
 	RequestHash string `json:"request_hash,omitempty"`
-}
-
-// SummaryRequestOf returns the request a compaction or a branch summary
-// records for its summary, nil for one that records none and for any other
-// entry.
-func SummaryRequestOf(e Entry) *SummaryRequest {
-	switch v := e.(type) {
-	case *CompactionEntry:
-		return v.Request
-	case *BranchSummaryEntry:
-		return v.Request
-	}
-	return nil
-}
-
-func isSummary(e Entry) bool {
-	return e.EntryType() == TypeCompaction || e.EntryType() == TypeBranchSummary
 }
 
 // checkSummaryRequest reports a request a writer may not write.
@@ -60,39 +43,29 @@ func checkSummaryRequest(r *SummaryRequest) error {
 }
 
 // summaryContext rebuilds the context of the request that wrote the
-// summary of e, a compaction under the entry parent or a branch summary:
-// the context of the path the summary was made from, up to a compaction's
-// first_kept, under the settings the request records, and then its items.
-// The omit setting is applied when omit is set, and the presentations in
-// force on that path when present is.
-func (s *Session) summaryContext(parent string, e Entry, omit, present bool) (Context, error) {
-	req := SummaryRequestOf(e)
+// summary of c, a compaction under the entry parent: the context of the
+// path it was written after, up to its first_kept, under the settings the
+// request records, and then its items. The omit setting is applied when
+// omit is set, and the presentations in force on that path when present is.
+func (s *Session) summaryContext(parent string, c *CompactionEntry, omit, present bool) (Context, error) {
+	req := c.Request
 	if req == nil {
-		return Context{}, fmt.Errorf("%w: %s %s records no request", ErrNoHash, e.EntryType(), e.Base().ID)
+		return Context{}, fmt.Errorf("%w: compaction %s records no request", ErrNoHash, c.ID)
 	}
-	end, cut := parent, ""
-	switch v := e.(type) {
-	case *CompactionEntry:
-		cut = v.FirstKept
-	case *BranchSummaryEntry:
-		end = v.From
-	}
-	path := s.Path(end)
+	path := s.Path(parent)
 	if path == nil {
-		return Context{}, fmt.Errorf("agentsession: %w: %s", ErrNoEntry, end)
+		return Context{}, fmt.Errorf("agentsession: %w: %s", ErrNoEntry, parent)
 	}
 	ctx, err := buildContext(path, false)
 	if err != nil {
 		return Context{}, err
 	}
-	ctx.Settings = checkpointSettings(&CompactionEntry{Config: req.Config})
-	if cut != "" {
-		at := slices.IndexFunc(path, func(e Entry) bool { return e.Base().ID == cut })
-		if at < 0 {
-			return Context{}, fmt.Errorf("agentsession: compaction %s: first_kept %q is not on the path before it", e.Base().ID, cut)
-		}
-		ctx.cut(path[at:])
+	at := slices.IndexFunc(path, func(e Entry) bool { return e.Base().ID == c.FirstKept })
+	if at < 0 {
+		return Context{}, fmt.Errorf("agentsession: compaction %s: first_kept %q is not on the path before it", c.ID, c.FirstKept)
 	}
+	ctx.Settings = checkpointSettings(&CompactionEntry{Config: req.Config})
+	ctx.cut(path[at:])
 	if present {
 		ctx.present(path)
 	}
@@ -100,10 +73,10 @@ func (s *Session) summaryContext(parent string, e Entry, omit, present bool) (Co
 		ctx.leaveOut(path)
 		ctx.replaceParts(path)
 	}
-	ctx.Entries = append(ctx.Entries, e)
+	ctx.Entries = append(ctx.Entries, c)
 	for _, item := range req.Items {
 		ctx.Items = append(ctx.Items, item)
-		ctx.ItemEntries = append(ctx.ItemEntries, e)
+		ctx.ItemEntries = append(ctx.ItemEntries, c)
 	}
 	return ctx, nil
 }
@@ -128,17 +101,17 @@ func (c *Context) cut(tail []Entry) {
 	c.Entries = slices.DeleteFunc(c.Entries, func(e Entry) bool { return gone[e.Base().ID] })
 }
 
-// SummaryHashFor computes the request_hash the request of e, a compaction
-// or a branch summary, would verify with were it appended under parent,
-// the session's leaf when empty, as [Session.RequestHashFor] does for a
-// response. A writer compares it with the hash of the request it sent and
-// records it only when they are the same; a redactor gives it to an entry
-// whose original's request verified. e is not changed.
-func (s *Session) SummaryHashFor(parent string, e Entry) (string, error) {
+// SummaryHashFor computes the request_hash the request of c, a compaction,
+// would verify with were it appended under parent, the session's leaf when
+// empty, as [Session.RequestHashFor] does for a response. A writer compares
+// it with the hash of the request it sent and records it only when they are
+// the same; a redactor gives it to an entry whose original's request
+// verified. c is not changed.
+func (s *Session) SummaryHashFor(parent string, c *CompactionEntry) (string, error) {
 	if parent == "" {
 		parent = s.Leaf()
 	}
-	ctx, err := s.summaryContext(parent, e, true, false)
+	ctx, err := s.summaryContext(parent, c, true, false)
 	if err != nil {
 		return "", err
 	}

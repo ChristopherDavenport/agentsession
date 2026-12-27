@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"slices"
@@ -121,7 +122,7 @@ func printStep(w io.Writer, st agentsession.TraceStep) {
 
 // printRequests prints, under a step, whether the request of each
 // response on the path to its point, of the one that made the item there
-// and of each summary is the one its hash was taken of, each once.
+// and of each compaction's summary is the one its hash was taken of, each once.
 func printRequests(w io.Writer, s *agentsession.Session, st agentsession.TraceStep, checked map[string]bool) {
 	path := s.Path(st.Point)
 	// The response that made an item is written after it.
@@ -144,7 +145,7 @@ func printRequests(w io.Writer, s *agentsession.Session, st agentsession.TraceSt
 		switch err := s.Verify(id); {
 		case err == nil:
 			verified++
-		case unverifiable(s, id, err):
+		case errors.Is(err, agentsession.ErrNoHash):
 			unhashed++
 		default:
 			failed = append(failed, shortID(id)+"  "+escape(strings.TrimPrefix(err.Error(), "agentsession: ")))

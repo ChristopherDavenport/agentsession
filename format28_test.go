@@ -69,9 +69,8 @@ func summaryRequest(t *testing.T, prompt string, omit Omit, input ...openrespons
 // conversation with an image and a reasoning item, a first fold whose
 // request left the one out and sent a placeholder for the other, a second
 // whose input holds the first's summary and pin, a third that records no
-// request, and a branch summary that records its own. prompt is what each
-// request is recorded to have added, and each hash is of one that added
-// summaryPrompt.
+// request. prompt is what each request is recorded to have added, and each
+// hash is of one that added summaryPrompt.
 func summaryRequestFixture(t *testing.T, prompt string) *Session {
 	t.Helper()
 	s, must, _ := fixtureSession(t, Header{ID: "01995b2a-0000-7000-8000-0000000000f8"}, "2026-12-26T09:00:00Z")
@@ -110,23 +109,17 @@ func summaryRequestFixture(t *testing.T, prompt string) *Session {
 	fold(third, "Summary: a black cat.", nil, summaryRequest(t, prompt, Omit{},
 		user("Summary: a cat."), user("Pinned."), user("And its colour?"), model("Black.")))
 	fourth := must(NewItemEntry(user("Thanks.")))
-	left := fold(fourth, "Summary: a black cat, unnamed.", nil, nil)
-	if err := s.Branch(third); err != nil {
-		t.Fatal(err)
-	}
-	must(&BranchSummaryEntry{From: left, Summary: user("The other branch: thanks."), Request: summaryRequest(t, prompt, Omit{},
-		user("Summary: a black cat, unnamed."), user("Thanks."))})
-	must(NewItemEntry(user("Go on.")))
+	fold(fourth, "Summary: a black cat, unnamed.", nil, nil)
 	say("resp_4", "Done.")
 	return s
 }
 
-// summaries returns the entries of s that hold a summary.
-func summaries(s *Session) []Entry {
-	var out []Entry
+// compactions returns the compactions of s.
+func compactions(s *Session) []*CompactionEntry {
+	var out []*CompactionEntry
 	for _, e := range s.Entries() {
-		if isSummary(e) {
-			out = append(out, e)
+		if c, ok := e.(*CompactionEntry); ok {
+			out = append(out, c)
 		}
 	}
 	return out
@@ -140,12 +133,12 @@ func TestSummaryRequestFixture(t *testing.T) {
 	for name, want := range map[string]error{"summary-request": nil, "bad-summary-request": ErrHashMismatch} {
 		checkBuilt(t, name)
 		s := loadFixture(t, name)
-		for i, e := range summaries(s) {
+		for i, e := range compactions(s) {
 			want := want
 			if i == 2 {
 				want = ErrNoHash
 			}
-			if err := s.Verify(e.Base().ID); !errors.Is(err, want) || errors.Is(err, ErrOmitDivergence) {
+			if err := s.Verify(e.ID); !errors.Is(err, want) || errors.Is(err, ErrOmitDivergence) {
 				t.Errorf("%s: summary %d: %v, want %v", name, i, err, want)
 			}
 		}
@@ -162,7 +155,7 @@ func TestSummaryRequestFixture(t *testing.T) {
 	}
 	// What was left out and replaced is told from what was sent.
 	s := loadFixture(t, "summary-request")
-	ctx, err := s.RequestContext(summaries(s)[0].Base().ID)
+	ctx, err := s.RequestContext(compactions(s)[0].ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -313,7 +306,7 @@ func TestSummaryRequestMember(t *testing.T) {
 			t.Fatalf("%s: %v", name, err)
 		}
 		e, _ := s.Entry(s.Leaf())
-		if got := SummaryRequestOf(e) != nil; got != tt.typed {
+		if got := e.(*CompactionEntry).Request != nil; got != tt.typed {
 			t.Errorf("%s: typed %v, want %v", name, got, tt.typed)
 		}
 		back, err := MarshalEntry(e)
@@ -334,31 +327,16 @@ func TestSummaryRequestMember(t *testing.T) {
 		t.Errorf("context hashes %v", keys)
 	}
 	s := New(Header{})
+	first, err = s.Append(NewItemEntry(openresponses.UserText("a")))
+	if err != nil {
+		t.Fatal(err)
+	}
 	for name, r := range map[string]*SummaryRequest{
 		"parts":  {Config: Settings{InstructionsParts: []InstructionPart{{ID: "a", Text: "b"}}}},
 		"a hole": {Items: openresponses.Items{nil}},
 	} {
-		if _, err := s.Append(&BranchSummaryEntry{Summary: openresponses.UserText("s"), Request: r}); err == nil {
+		if _, err := s.Append(&CompactionEntry{FirstKept: first, Summary: openresponses.UserText("s"), Request: r}); err == nil {
 			t.Errorf("%s: appended", name)
-		}
-	}
-}
-
-// TestSummaryRequestInAFork: a branch summary of the prefix names a branch
-// the fork does not hold, which is told from a request that differs.
-func TestSummaryRequestInAFork(t *testing.T) {
-	origin := loadFixture(t, "summary-request")
-	f, err := Fork(origin, origin.Leaf(), Header{ID: "f"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, e := range summaries(f) {
-		want := error(nil)
-		if e.EntryType() == TypeBranchSummary {
-			want = ErrNoEntry
-		}
-		if err := f.Verify(e.Base().ID); !errors.Is(err, want) || errors.Is(err, ErrHashMismatch) {
-			t.Errorf("%s: %v, want %v", e.EntryType(), err, want)
 		}
 	}
 }
@@ -391,14 +369,14 @@ func TestSummaryRequestRedacted(t *testing.T) {
 		w = m.Entry
 		w.Base().ID = ""
 		if id == fold {
-			req := SummaryRequestOf(w)
+			req := w.(*CompactionEntry).Request
 			if req.RequestHash != "" || req.Items[0].(*openresponses.Message).Text() != "keep the [gone]" {
 				t.Errorf("rewritten request %+v", req)
 			}
 			if req.Config.Omit.Items[0] != ids[id0(s, 2)] || req.Config.Omit.Images.Before != ids[id0(s, 3)] {
 				t.Errorf("omit %+v names no redacted entry", req.Config.Omit)
 			}
-			if req.RequestHash, err = out.SummaryHashFor("", w); err != nil {
+			if req.RequestHash, err = out.SummaryHashFor("", w.(*CompactionEntry)); err != nil {
 				t.Fatal(err)
 			}
 		}

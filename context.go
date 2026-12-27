@@ -1594,9 +1594,9 @@ func OutputEntries(path []Entry, resp *ResponseEntry) []*ItemEntry {
 // entries are removed; everything else on the path stays, so an entry
 // another layer wrote between two output items of one response, which
 // contributes nothing to context, leaves the rebuilt request and its
-// hash alone. For a compaction or a branch summary it is the context of
-// the request that wrote the summary, as the entry's [SummaryRequest] has
-// it, and [ErrNoHash] for an entry that records none.
+// hash alone. For a compaction it is the context of the request that wrote
+// the summary, as the entry's [SummaryRequest] has it, and [ErrNoHash] for
+// one that records none.
 func (s *Session) RequestContext(id string) (Context, error) {
 	return s.requestContext(id, true)
 }
@@ -1623,12 +1623,12 @@ func (s *Session) requestContext(id string, omit bool) (Context, error) {
 	if !ok {
 		return Context{}, fmt.Errorf("agentsession: %w: %s", ErrNoEntry, id)
 	}
-	if isSummary(e) {
-		return s.summaryContext(e.Base().Parent, e, omit, false)
+	if c, ok := e.(*CompactionEntry); ok {
+		return s.summaryContext(c.Parent, c, omit, false)
 	}
 	resp, ok := e.(*ResponseEntry)
 	if !ok {
-		return Context{}, fmt.Errorf("agentsession: entry %s is a %s, which made no request", id, e.EntryType())
+		return Context{}, fmt.Errorf("agentsession: entry %s is a %s, whose request the format does not record", id, e.EntryType())
 	}
 	path := s.Path(id)
 	return requestContextAt(path[:len(path)-1], resp, omit) // drop the response entry itself
@@ -1682,9 +1682,9 @@ var ErrOmitDivergence = errors.New("agentsession: the recorded hash is the reque
 var ErrOmitOverlap = errors.New("agentsession: an omit outputs would put an entry in two groups")
 
 // ErrNoHash is returned by [Session.Verify] for a response entry that
-// recorded no request hash, and for a compaction or a branch summary whose
-// request recorded none, or that recorded no request, as none did before
-// 0.28. The entry is not verified and not
+// recorded no request hash, and for a compaction whose request recorded
+// none, or that recorded no request, as none did before 0.28. The entry is
+// not verified and not
 // mismatched: there was nothing to check. A writer records no hash
 // when it cannot stand behind one, which is what a layer that edits
 // the request outside the transcript leaves behind, so a caller that
@@ -1693,11 +1693,9 @@ var ErrOmitOverlap = errors.New("agentsession: an omit outputs would put an entr
 var ErrNoHash = errors.New("agentsession: no request hash recorded")
 
 // Verify rebuilds the request for the response entry id, or the one that
-// wrote the summary of the compaction or the branch summary id, and checks
-// that it hashes to the RequestHash recorded. nil means it does,
-// [ErrHashMismatch] that it does not, and [ErrNoHash] that there was
-// nothing to check it against. A branch summary in a fork's prefix, whose
-// branch the fork does not hold, is [ErrNoEntry]: its origin checks it. A
+// wrote the summary of the compaction id, and checks that it hashes to the
+// RequestHash recorded. nil means it does, [ErrHashMismatch] that it does
+// not, and [ErrNoHash] that there was nothing to check it against. A
 // redacted session is held to it as any other: its responses' hashes
 // are its own, which a redactor sets with [Session.SetRequestHash], so
 // a mismatch on a redacted entry is one like any other (RFC 0001,
@@ -1709,10 +1707,11 @@ func (s *Session) Verify(id string) error {
 	}
 	e, _ := s.Entry(id)
 	recorded := ""
-	if resp, ok := e.(*ResponseEntry); ok {
-		recorded = resp.RequestHash
-	} else {
-		recorded = SummaryRequestOf(e).RequestHash
+	switch v := e.(type) {
+	case *ResponseEntry:
+		recorded = v.RequestHash
+	case *CompactionEntry:
+		recorded = v.Request.RequestHash
 	}
 	if recorded == "" {
 		return fmt.Errorf("%w: %s %s", ErrNoHash, e.EntryType(), id)
@@ -1888,8 +1887,8 @@ func contributes(e Entry) bool {
 // in whatever form, removed for every type, response, source and queued_from removed from an
 // item, and from_link, failed, copied_from, trust and instructions_part where the format defines them, an
 // instructions part's trust from a config and a compaction's checkpoint, from removed from a branch_summary, trust
-// and request (0.28) removed from a branch_summary and a compaction where defined, requested and instructions from a
-// compaction where defined (0.21), and a compaction's
+// removed from a branch_summary and a compaction where defined, requested and instructions from a
+// compaction where defined (0.21), as its request (0.28), and a compaction's
 // first_kept replaced by [context hash, type] of the entry it names
 // when that entry is on the path and by null otherwise.
 func contextContentHash(e Entry, at, types map[string]string) (string, error) {
@@ -1909,10 +1908,6 @@ func contextContentHash(e Entry, at, types map[string]string) (string, error) {
 			continue
 		}
 		body[k] = v
-	}
-	if SummaryRequestOf(e) != nil {
-		// What the summary was made from reaches no request after it.
-		delete(body, "request")
 	}
 	switch e.EntryType() {
 	case TypeItem:
@@ -1952,6 +1947,10 @@ func contextContentHash(e Entry, at, types map[string]string) (string, error) {
 	case TypeCompaction:
 		if e.(*CompactionEntry).Trust != nil {
 			delete(body, "trust")
+		}
+		if e.(*CompactionEntry).Request != nil {
+			// What the summary was made from reaches no request after it.
+			delete(body, "request")
 		}
 		if e.(*CompactionEntry).Requested {
 			// Record members that reach no request (0.21).

@@ -160,24 +160,17 @@ const (
 const earlierNote = "note: this file declares a minor before 0.9, which did not forbid what failed; it is checked here by 0.9's rules"
 
 // makesRequest reports whether e is of a model call whose request the
-// record may hold: a response, or a compaction's or a branch summary's.
+// record may hold: a response, or a compaction's summary.
 func makesRequest(e agentsession.Entry) bool {
 	switch e.(type) {
-	case *agentsession.ResponseEntry, *agentsession.CompactionEntry, *agentsession.BranchSummaryEntry:
+	case *agentsession.ResponseEntry, *agentsession.CompactionEntry:
 		return true
 	}
 	return false
 }
 
-// unverifiable reports whether err is Verify's of an entry there is
-// nothing to check of, which is no failure: one that recorded no hash, or
-// a branch summary of a fork's prefix, whose branch only the origin holds.
-func unverifiable(s *agentsession.Session, id string, err error) bool {
-	return errors.Is(err, agentsession.ErrNoHash) || errors.Is(err, agentsession.ErrNoEntry) && s.Prefix(id)
-}
-
-// checkSession checks each response's and each summary's request hash and the records to
-// each leaf, printing each line under prefix: every response's result
+// checkSession checks each response's and each compaction's request hash
+// and the records to each leaf, printing each line under prefix: every response's result
 // when all is set, else only the failures. declared is the format the
 // session's header declared where it is stored, which the notes turn
 // on; for a file it is the session's DeclaredFormat, and for a session
@@ -204,12 +197,12 @@ func checkSession(s *agentsession.Session, declared, prefix string, stdout io.Wr
 		}
 		id := prefix + shortID(e.Base().ID)
 		hash := ""
-		if r, ok := e.(*agentsession.ResponseEntry); ok {
-			hash = r.RequestHash
-		} else {
-			id += "  " + e.EntryType()
-			r := agentsession.SummaryRequestOf(e)
-			if r == nil {
+		switch v := e.(type) {
+		case *agentsession.ResponseEntry:
+			hash = v.RequestHash
+		case *agentsession.CompactionEntry:
+			id += "  " + v.EntryType()
+			if v.Request == nil {
 				// Every record before 0.28: no failure, and no request
 				// to count.
 				if all {
@@ -217,7 +210,7 @@ func checkSession(s *agentsession.Session, declared, prefix string, stdout io.Wr
 				}
 				continue
 			}
-			hash = r.RequestHash
+			hash = v.Request.RequestHash
 		}
 		err := s.Verify(e.Base().ID)
 		switch {
@@ -230,7 +223,7 @@ func checkSession(s *agentsession.Session, declared, prefix string, stdout io.Wr
 			if all {
 				fmt.Fprintf(stdout, "%s  differs from recorded %s, as a request_hash in a redacted file before 0.13 may\n", id, hash)
 			}
-		case unverifiable(s, e.Base().ID, err):
+		case errors.Is(err, agentsession.ErrNoHash):
 			unhashed++
 			if all {
 				fmt.Fprintf(stdout, "%s  no hash recorded\n", id)

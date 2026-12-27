@@ -1450,9 +1450,6 @@ type BranchSummaryEntry struct {
 	// Trust is, in format 0.15, the trust of the path From names, since
 	// the summary was made from that branch; see [CompactionEntry.Trust].
 	Trust *Trust `json:"-" member:"trust"`
-	// Request is, in format 0.28, the request of the model call that wrote
-	// Summary; see [CompactionEntry.Request].
-	Request *SummaryRequest `json:"-" member:"request"`
 }
 
 // EntryType returns "branch_summary".
@@ -3050,20 +3047,16 @@ func (e *BranchSummaryEntry) MarshalJSON() ([]byte, error) {
 		return nil, errors.New("agentsession: branch_summary entry has no summary")
 	}
 	type plain BranchSummaryEntry
-	if e.Trust == nil && e.Request == nil {
+	if e.Trust == nil {
 		return marshalEntry(TypeBranchSummary, &e.EntryBase, (*plain)(e))
 	}
-	if _, dup := e.Unknown["trust"]; dup && e.Trust != nil {
+	if _, dup := e.Unknown["trust"]; dup {
 		return nil, errors.New("agentsession: branch_summary entry has trust both typed and unknown")
-	}
-	if _, dup := e.Unknown["request"]; dup && e.Request != nil {
-		return nil, errors.New("agentsession: branch_summary entry has request both typed and unknown")
 	}
 	return marshalEntry(TypeBranchSummary, &e.EntryBase, struct {
 		*plain
-		Trust   *Trust          `json:"trust,omitempty"`
-		Request *SummaryRequest `json:"request,omitempty"`
-	}{(*plain)(e), e.Trust, e.Request})
+		Trust *Trust `json:"trust"`
+	}{(*plain)(e), e.Trust})
 }
 
 // UnmarshalJSON decodes the entry.
@@ -3095,8 +3088,6 @@ func (e *BranchSummaryEntry) decodeMembers(data []byte, all map[string]json.RawM
 	e.Summary = summary
 	e.Usage = aux.Usage
 	promoteTrust(&e.EntryBase, &e.Trust)
-	e.Request = nil
-	promote(&e.EntryBase, "request", &e.Request)
 	return nil
 }
 

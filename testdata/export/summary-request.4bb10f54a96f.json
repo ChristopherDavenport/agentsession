@@ -1,7 +1,7 @@
 {
   "schema_version": "ATIF-v1.8",
   "session_id": "01995b2a-0000-7000-8000-0000000000f8",
-  "trajectory_id": "sha256:dd58a701623d62eb4b6687e529fa11b643a20d58a206c3ea3f98b027b4754772",
+  "trajectory_id": "sha256:4bb10f54a96fdd02dea70d0f58a0bf9b6a0dc11d65951219195240d19e85300e",
   "agent": {
     "name": "fixture",
     "version": "1",
@@ -69,20 +69,72 @@
           }
         }
       }
+    },
+    {
+      "step_id": 3,
+      "timestamp": "2026-12-26T09:00:17Z",
+      "source": "agent",
+      "model_name": "gpt-5",
+      "message": "Done.",
+      "llm_call_count": 1,
+      "extra": {
+        "agentsession": {
+          "entry_id": "sha256:4bb10f54a96fdd02dea70d0f58a0bf9b6a0dc11d65951219195240d19e85300e",
+          "visible": "sha256:f6c3455234d5083f53ac9edb4976b25a436b4a92e56cfc635b515079de429ee0"
+        },
+        "item_entry_ids": [
+          "sha256:3018abcc27ee161c2a8d3550adccc28d8044bfd82336610234640716686178d8"
+        ],
+        "openresponses": {
+          "items": [
+            {
+              "type": "message",
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "Done.",
+                  "annotations": []
+                }
+              ]
+            }
+          ],
+          "response": {
+            "entry_id": "sha256:4bb10f54a96fdd02dea70d0f58a0bf9b6a0dc11d65951219195240d19e85300e",
+            "model": "gpt-5",
+            "request_hash": "sha256:7f6f57ee65ac4b56e764bd71d1f88db9e851ecaf1eef907aa195e64a5fd02df7",
+            "response_id": "resp_4",
+            "status": "completed",
+            "ts": "2026-12-26T09:00:17Z"
+          }
+        }
+      }
     }
   ],
-  "notes": "total_steps counts the path's 6 model call(s), each response's attempts, folds, branch summaries and calls recorded with their usage alone, and not its 2 steps. The steps are the context after compaction and leave out 5 model call(s) that were folded away; final_metrics totals the whole path.",
+  "notes": "total_steps counts the path's 7 model call(s), each response's attempts, folds, branch summaries and calls recorded with their usage alone, and not its 3 steps. The steps are the context after compaction and leave out 5 model call(s) that were folded away; final_metrics totals the whole path.",
   "final_metrics": {
     "total_prompt_tokens": 0,
     "total_completion_tokens": 0,
     "total_cached_tokens": 0,
-    "total_steps": 6
+    "total_steps": 7
   },
   "extra": {
-    "abandoned_at": "sha256:43756bf90dc3e1caed6065ade837073585b3fa4ba6266438384cc9c66c23afa4",
     "agentsession": {
       "cwd": "/home/u/proj",
       "entries": {
+        "sha256:3018abcc27ee161c2a8d3550adccc28d8044bfd82336610234640716686178d8": {
+          "body": {
+            "response": "resp_4"
+          },
+          "parent": "sha256:dd58a701623d62eb4b6687e529fa11b643a20d58a206c3ea3f98b027b4754772",
+          "ts": "2026-12-26T09:00:16Z",
+          "type": "item"
+        },
+        "sha256:4bb10f54a96fdd02dea70d0f58a0bf9b6a0dc11d65951219195240d19e85300e": {
+          "parent": "sha256:3018abcc27ee161c2a8d3550adccc28d8044bfd82336610234640716686178d8",
+          "ts": "2026-12-26T09:00:17Z",
+          "type": "response"
+        },
         "sha256:dd58a701623d62eb4b6687e529fa11b643a20d58a206c3ea3f98b027b4754772": {
           "body": {
             "config": {
@@ -112,8 +164,9 @@
         }
       },
       "format": "agentsession/0.28",
-      "leaf": "sha256:dd58a701623d62eb4b6687e529fa11b643a20d58a206c3ea3f98b027b4754772",
-      "visible": "sha256:b008f44621205c477fb91187f7a7d3849222913765bb76f5d80a4fc178b92a20"
+      "leaf": "sha256:4bb10f54a96fdd02dea70d0f58a0bf9b6a0dc11d65951219195240d19e85300e",
+      "main": true,
+      "visible": "sha256:40a68fc3ed1d2cc15c2061db11dfdc97160ee0078c066d3aa2bdd8e7d9719803"
     },
     "openresponses": {
       "payload": "openresponses/2026-04-24"
