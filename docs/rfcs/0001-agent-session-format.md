@@ -2564,11 +2564,21 @@ cost of each session that a `subsession` link on the path names,
 cancel notices excepted. A session that several
 links name is counted once. A child's cost is the cost of the child's
 path to the leaf named in `parents` by the entry that carries the
-call's output, or, for a child the host started, by the first entry
-after its link on the path whose `parents` names an entry of that
-child. When no leaf is named, it is the cost of the path to the
+call's output. When no leaf is named, it is the cost of the path to the
 leaf a reader resuming the child would take (File; in a store, its
-head). When the links naming one child count it at different leaves,
+head). The cost of a child the host started is that of the union of its
+paths, each entry once, to every entry of it that an entry after its
+link on the path names in `parents`, and to the leaf a reader resuming
+it would take, whether or not one is named. Such a child may answer many
+times, the `response` that paid for an answer follows the item named, and
+the child may work on when no answer is taken, so a count that stopped at
+an entry named would report less than was spent. Two things follow, as
+they always did for a child with no entry named. The cost of a path that
+holds the child's link grows as the child works on, an older path's too.
+And a link on a fork's prefix names a child of the origin's, so what the
+child does later, for the origin, is counted for the fork too. This is so since 0.27, as changed after its first
+writers were released; a reader before counted such a child to the first
+entry named alone, or to the leaf of a resume when none was. When the links naming one child count it at different leaves,
 its cost is that of the union of those paths, each entry once, so the
 prefix they share is counted once. The child's cost is computed by this same rule, so it includes
 the child's own children. Each model call is priced as the reader
@@ -3736,7 +3746,8 @@ ATIF defines `total_cost_usd` to include subagents. The root's
 delegated, counted as `link` says of a reader that reports cost: each
 child once, over the union of the paths its links name, whether or not
 the document embeds one trajectory of it or several. The root `notes`
-says so, and says how many children it counted at a resume leaf. The
+says so, and says how many children it counted at a resume leaf for
+want of one named. The
 token totals and `total_steps` stay the path's, as ATIF defines them
 over the steps. A child the projection could not read or price is not
 counted, and the notes say that the cost excludes it.
@@ -4045,6 +4056,24 @@ changes, and the context algorithm is unchanged.
   not a status: a late output may be `completed` and an error at
   once. Writers write only `true`; a checker reports a value that is
   no boolean.
+
+### Changed after writers of 0.27 were released
+
+A rule for a reader that reports cost, written into this document after
+writers of 0.27 were released. It changes nothing a file may hold, how
+its context is built or any entry hash, so the format stays 0.27.
+
+- A child the host started is counted over the union of its paths to
+  every entry of it named in `parents` after its link and to its resume
+  leaf (`link`, Cost across sessions). 0.19 to 0.27 as first released
+  counted it to the first entry named, which was written for a child
+  that answers once: of an agent the host converses with, the work
+  after its first answer was left out, and so was the `response` of the
+  answer itself, which follows its item. A reader applies the rule to a
+  file of any minor. It counts every call it counted
+  before, and the same ones where no entry of the child is named. The
+  count of a child with an entry named now grows as the child works on,
+  as that of one with none did. A call's own child is counted as before.
 
 ## Changes since 0.25
 

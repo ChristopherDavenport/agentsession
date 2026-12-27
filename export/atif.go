@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -1564,7 +1565,7 @@ func (b *builder) entryRecords() map[string]any {
 // child once, at the model that served each call. It returns how many
 // children it priced, how many it left out, unread or held elsewhere or
 // with a call recording usage it could not price, and how many it
-// counted at a resume leaf.
+// counted at a resume leaf for want of one named.
 func (b *builder) delegatedCost() (priced, excluded, resumed int) {
 	resolve := b.opts.Subsessions
 	if resolve == nil {
@@ -1603,11 +1604,11 @@ func (b *builder) delegatedCost() (priced, excluded, resumed int) {
 			} else {
 				excluded++
 			}
-			for _, leaf := range d.Leaves {
-				if !leaf.Named {
-					resumed++
-					break
-				}
+			// The resume leaf of a host-started child is counted beside
+			// the entries named, and stands for one only when it is alone.
+			unnamed := func(l agentsession.DelegatedLeaf) bool { return !l.Named }
+			if slices.ContainsFunc(d.Leaves, unnamed) && (d.Link.CallID != "" || len(d.Leaves) == 1) {
+				resumed++
 			}
 			walk(d.Children)
 		}

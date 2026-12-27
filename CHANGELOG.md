@@ -19,6 +19,17 @@ versions may break the API.
   of the `custom` entries that hold a point a callee claimed.
 - **Added: `agentsession trace <session> [entry]`** prints it, and with
   `-requests` checks the requests on the way against their hashes.
+- **Changed: a child the host started is counted past its first answer (RFC
+  0001, link, Cost across sessions, since 0.27).** `DelegatedWork`
+  counts it over the union of its paths to every entry a `parents` after
+  its link names and to its resume leaf, where it counted the path to the
+  first entry named alone. `Delegated.Leaves` holds each of them, the
+  resume leaf with `Named` false unless a `parents` names it, so a reader
+  that says a leaf was taken for want of one named says it of such a
+  child only when that leaf is alone, as the ATIF export does. Every
+  call counted before still is, a child with nothing named is unchanged, and a call's own child is
+  counted as before. The cost of a path with such an entry named now
+  grows as the child works on. No file changes.
 
 ## v0.0.48 - 2026-12-18
 
