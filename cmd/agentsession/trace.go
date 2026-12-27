@@ -13,9 +13,10 @@ import (
 )
 
 func trace(args []string, stdout, stderr io.Writer) error {
-	fs := newFlags("trace", "<file> | <cas-root> <id> [entry] [-claims ns]... [-requests]", stderr)
-	var claims stringList
+	fs := newFlags("trace", "<file> | <cas-root> <id> [entry] [-claims ns]... [-callers kind]... [-requests]", stderr)
+	var claims, callers stringList
 	fs.Var(&claims, "claims", "namespace of the custom entries that hold a point a callee claimed; repeatable")
+	fs.Var(&callers, "callers", "trigger kind that says another agent or session sent an input, such as a2a; repeatable")
 	requests := fs.Bool("requests", false, "rebuild the request of every response on the way and check it against its hash, which takes long on a long session")
 	positional, err := parse(fs, args)
 	if err != nil {
@@ -60,7 +61,7 @@ func trace(args []string, stdout, stderr io.Writer) error {
 		}
 		return held[id], nil
 	}
-	steps, err := agentsession.Trace(s, entry, resolve, claims...)
+	steps, err := agentsession.Trace(s, entry, resolve, agentsession.TraceWords{Claims: claims, Callers: callers})
 	if err != nil {
 		return err
 	}

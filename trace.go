@@ -21,8 +21,8 @@ const (
 	// turn, by its interim or late member, its callee trigger or its
 	// from_link, and names no callee.
 	TraceCallee = "callee"
-	// TraceMessage: the item is a later message of whoever started the
-	// session, or of another caller.
+	// TraceMessage: another agent or session sent the item, by its
+	// trigger.
 	TraceMessage = "message"
 	// TraceBranchSummary: the summary was made from the branch ending at
 	// the point.
@@ -33,8 +33,8 @@ const (
 	// TraceParentSession: the session the header names started this one,
 	// at the point where it linked it.
 	TraceParentSession = "parent_session"
-	// TraceClaim: a custom entry of a namespace the caller of [Trace]
-	// named holds a point a callee claimed.
+	// TraceClaim: a custom entry of one of [TraceWords]' Claims holds a
+	// point a callee claimed.
 	TraceClaim = "claim"
 )
 
@@ -54,8 +54,8 @@ var (
 	// holds no link that names who did it. It is no fault: a command left
 	// running in the background, which runs no model, looks the same.
 	ErrNoCallee = errors.New("agentsession: work that went on after its call, with no callee recorded")
-	// ErrNoCaller: a message came after the one the session was started
-	// with, and nothing says which call, or which session, sent it.
+	// ErrNoCaller: another agent or session sent the message, and nothing
+	// says which one and by which call.
 	ErrNoCaller = errors.New("agentsession: nothing names the call the message came from")
 	// ErrClaimed: the point is a callee's claim, which the writer of the
 	// record did not verify.
@@ -91,6 +91,22 @@ type TraceStep struct {
 	Err error
 }
 
+// TraceWords are the words of a record's writer that the format does not
+// define and that [Trace] reads. A nil member reads none.
+type TraceWords struct {
+	// Claims are the namespaces of the custom entries that hold a point a
+	// callee claimed and the writer could not verify: each is a step with
+	// [ErrClaimed], and its data's session and entry members, when it has
+	// them, are the step's Session and Point.
+	Claims []string
+	// Callers are the kinds of a trigger that say another agent or
+	// session sent the input. The format defines none, and what a trigger
+	// of another kind brought, an event or a reminder, is no step. An
+	// input of such a kind is followed to the call its trigger's session
+	// and call members name, and without them has [ErrNoCaller].
+	Callers []string
+}
+
 // Trace walks back from an entry of s to every other session and point
 // that fed it: a list in depth-first order, the entry first, then what
 // each entry of its path took in, the latest first. Where the trail stops
@@ -112,21 +128,17 @@ type TraceStep struct {
 // never resolved: the step has [ErrChildElsewhere]. A call with no callee
 // recorded is no step, since a tool need not run a model, unless its work
 // went on after its turn ([ErrNoCallee]). parent_session leads to the link
-// that started the session, which is taken for the source of its first
-// message; each later one is a step with [ErrNoCaller].
+// that started the session, which is taken for the source of the first
+// input another agent sent it, when that names no call of its own.
 //
 // resolve returns the session with an ID, and nil and no error for one it
 // does not hold, as for [DelegatedWork]; a nil resolve holds none but s.
-// claims are the namespaces of the custom entries a writer keeps a point
-// in that it could not verify: each such entry is a step with
-// [ErrClaimed], and its data's session and entry members, when it has
-// them, are the step's Session and Point.
-func Trace(s *Session, entry string, resolve func(id string) (*Session, error), claims ...string) ([]TraceStep, error) {
+func Trace(s *Session, entry string, resolve func(id string) (*Session, error), words TraceWords) ([]TraceStep, error) {
 	if _, ok := s.Entry(entry); !ok {
 		return nil, fmt.Errorf("agentsession: %w: %s", ErrNoEntry, entry)
 	}
 	t := &tracer{
-		resolve: resolve, claims: claims,
+		resolve: resolve, words: words,
 		held: map[string]*Session{s.ID(): s},
 		seen: map[string]bool{}, headers: map[string]bool{}, copies: map[copyEnd]bool{},
 	}
@@ -136,7 +148,7 @@ func Trace(s *Session, entry string, resolve func(id string) (*Session, error), 
 
 type tracer struct {
 	resolve func(id string) (*Session, error)
-	claims  []string
+	words   TraceWords
 	steps   []TraceStep
 	held    map[string]*Session // the sessions resolved
 	seen    map[string]bool     // the entries walked
@@ -195,6 +207,10 @@ func (t *tracer) step(st TraceStep, find func(*Session) string) {
 		if st.Seen {
 			return // reached from the parent
 		}
+	case TraceMessage:
+		if st.Seen {
+			return // likewise
+		}
 	case TraceCopiedFrom:
 		// A conversation is copied item by item: the latest item's path
 		// holds the others, and one that leads nowhere speaks for all.
@@ -233,7 +249,7 @@ func (t *tracer) walk(s *Session, at int) {
 		claimed  = map[string]bool{}       // calls with a claim
 		spawned  = map[string]bool{}       // sessions of the host's own a link names
 		told     = map[string]bool{}       // calls whose work a step accounts for
-		asked    = ""                      // the first message of the session's own
+		asked    = ""                      // the first input of the session's own a caller sent
 		fresh    []Entry
 	)
 	for _, c := range Callees(path) {
@@ -261,11 +277,11 @@ func (t *tracer) walk(s *Session, at int) {
 				}
 			}
 		case *CustomEntry:
-			if v.CallID != "" && slices.Contains(t.claims, v.NS) {
+			if v.CallID != "" && slices.Contains(t.words.Claims, v.NS) {
 				claimed[v.CallID], told[v.CallID] = true, true
 			}
 		case *ItemEntry:
-			if asked == "" && message(v) && !s.Prefix(v.ID) {
+			if asked == "" && t.sent(v) && !s.Prefix(v.ID) {
 				asked = v.ID
 			}
 			call, late := broughtBy(v)
@@ -326,14 +342,16 @@ func (t *tracer) walk(s *Session, at int) {
 				p := st
 				p.Edge, p.Err = TraceCallee, ErrNoCallee
 				t.step(p, nil)
-			case h.SpawnedBy != "" && message(v) && v.ID != asked && !s.Prefix(v.ID) && len(v.Parents) == 0:
-				// The seam for a trigger that names its caller: with the
-				// members that hold the session and the call read here,
-				// the step has that Session and CallID, and its point is
-				// the function call of that call_id.
+			case t.sent(v):
 				p := st
-				p.Edge, p.Err = TraceMessage, ErrNoCaller
-				t.step(p, nil)
+				p.Edge, p.Session, p.CallID = TraceMessage, triggerWord(v.Source, "session"), triggerWord(v.Source, "call")
+				if p.Session == "" || p.CallID == "" {
+					if h.SpawnedBy != "" && v.ID == asked {
+						break // the link that started the session
+					}
+					p.Err = ErrNoCaller
+				}
+				t.step(p, func(caller *Session) string { return callOf(caller, p.CallID) })
 			}
 			if c := v.CopiedFrom; c != nil {
 				p := st
@@ -348,7 +366,7 @@ func (t *tracer) walk(s *Session, at int) {
 			}
 			t.step(p, nil)
 		case *CustomEntry:
-			if slices.Contains(t.claims, v.NS) {
+			if slices.Contains(t.words.Claims, v.NS) {
 				p := st
 				p.Edge, p.CallID, p.Link, p.Err = TraceClaim, v.CallID, last[v.CallID], ErrClaimed
 				var ref EntryRef
@@ -425,13 +443,33 @@ func lateWork(e *ItemEntry) bool {
 	return late
 }
 
-// message reports whether an item is a message sent to the session that
-// neither a person wrote nor the harness composed from what the entry
-// names.
-func message(e *ItemEntry) bool {
-	m, ok := e.Item.(*openresponses.Message)
-	return ok && m.Role == openresponses.RoleUser && e.CopiedFrom == nil && e.FromLink == "" && e.Layers() == nil &&
-		(e.Source == nil || e.Source.Kind != TriggerHuman && e.Source.Kind != TriggerCallee)
+// sent reports whether an item's trigger says another agent or session
+// sent it.
+func (t *tracer) sent(e *ItemEntry) bool {
+	return e.Source != nil && slices.Contains(t.words.Callers, e.Source.Kind)
+}
+
+// triggerWord returns a member of a trigger the format does not define,
+// "" when it is absent or no string.
+func triggerWord(t *Trigger, name string) string {
+	var word string
+	if json.Unmarshal(t.Unknown[name], &word) != nil {
+		return ""
+	}
+	return word
+}
+
+// callOf returns the entry of the function call of s with an ID, "" for
+// none.
+func callOf(s *Session, id string) string {
+	for _, e := range s.Entries() {
+		if it, ok := e.(*ItemEntry); ok {
+			if c, ok := it.Item.(*openresponses.FunctionCall); ok && c.CallID == id {
+				return it.ID
+			}
+		}
+	}
+	return ""
 }
 
 // outcomeOn returns the last outcome of judge on the entry target, "" for

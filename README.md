@@ -365,7 +365,10 @@ it was named, among others. The walk is of the whole path, what a
 compaction folded and an `omit` left out included, so it may show more
 than one request held, never less. `-requests` also checks the request of
 each response on the way against its recorded hash. `-claims NS` names a namespace whose `custom` entries hold a
-point a callee claimed and the writer did not verify. The other sessions
+point a callee claimed and the writer did not verify, and `-callers KIND` a
+trigger's kind that says another agent sent the input: such an input is
+followed to the call its trigger names, or said to name none. The other
+sessions
 are found in the same store, or beside the file.
 
 `verify` exits 1 on a file with a header and no entries, since nothing

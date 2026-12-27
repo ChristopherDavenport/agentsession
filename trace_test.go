@@ -61,6 +61,21 @@ func (w *traceWorld) late(s *Session, name, call string, parents ...EntryRef) st
 	return w.add(s, name, e)
 }
 
+func (w *traceWorld) sent(s *Session, name string, by *Trigger) string {
+	w.t.Helper()
+	e := NewItemEntry(openresponses.UserText(name))
+	e.Source = by
+	return w.add(s, name, e)
+}
+
+// caller is a trigger of another agent's message that names its call.
+func caller(session, call string) *Trigger {
+	t := &Trigger{Kind: "acme"}
+	_ = t.SetMember("session", session)
+	_ = t.SetMember("call", call)
+	return t
+}
+
 var traceReasons = []error{ErrChildElsewhere, ErrNoSession, ErrNoPoint, ErrNoEntry, ErrNotTaken, ErrNoCallee, ErrNoCaller, ErrClaimed}
 
 // render gives a step as "<depth> <entry> <edge> <session>/<point>", with
@@ -317,21 +332,33 @@ func TestTrace(t *testing.T) {
 			w.held["s"] = w.session(Header{ID: "s", ParentSession: "p", SpawnedBy: "k"})
 			w.say(w.held["s"], "task")
 		}, []string{"1 header parent_session p/link"}},
-		{"a child's later messages", func(w *traceWorld, s *Session) {
+		{"a child's later messages", func(w *traceWorld, _ *Session) {
 			p := w.session(Header{ID: "p"})
 			w.say(p, "ask")
 			w.add(p, "spawn", NewSpawnLink("s", "sp"))
-			s = w.session(Header{ID: "s", ParentSession: "p", SpawnedBy: "sp"})
-			sent := func(name string, by *Trigger) {
-				e := NewItemEntry(openresponses.UserText(name))
-				e.Source = by
-				w.add(s, name, e)
-			}
-			sent("first", &Trigger{Kind: "acme"})
-			sent("second", &Trigger{Kind: "acme"})
-			sent("typed", &Trigger{Kind: TriggerHuman})
-			sent("third", nil)
-		}, []string{"1 third message /" + noCaller, "1 second message /" + noCaller, "1 header parent_session p/spawn"}},
+			s := w.session(Header{ID: "s", ParentSession: "p", SpawnedBy: "sp"})
+			w.sent(s, "first", &Trigger{Kind: "acme"})
+			w.sent(s, "second", &Trigger{Kind: "acme"})
+			// None of these says an agent sent it.
+			w.sent(s, "typed", &Trigger{Kind: TriggerHuman})
+			w.sent(s, "reminder", &Trigger{Kind: "schedule"})
+			w.sent(s, "unmarked", nil)
+		}, []string{"1 second message /" + noCaller, "1 header parent_session p/spawn"}},
+		{"a child whose messages name their calls", func(w *traceWorld, _ *Session) {
+			p := w.session(Header{ID: "p"})
+			w.add(p, "spawn", NewSpawnLink("s", "sp"))
+			w.call(p, "k1")
+			w.call(p, "k2")
+			w.call(p, "k3")
+			s := w.session(Header{ID: "s", ParentSession: "p", SpawnedBy: "sp"})
+			w.sent(s, "first", caller("p", "k1"))
+			w.sent(s, "second", caller("p", "k2"))
+			w.sent(s, "lost", caller("p", "none"))
+			w.sent(s, "far", caller("gone", "k"))
+		}, []string{"1 far message gone/" + noSession, "1 lost message p/" + noPoint, "1 second message p/k2"}},
+		{"a served session: every message is a caller's", func(w *traceWorld, s *Session) {
+			w.sent(s, "first", &Trigger{Kind: "acme"})
+		}, []string{"1 first message /" + noCaller}},
 		{"depth of two, a shared child and a cycle", func(w *traceWorld, s *Session) {
 			w.say(s, "start")
 			d := w.session(Header{ID: "d"})
@@ -354,7 +381,7 @@ func TestTrace(t *testing.T) {
 			w := &traceWorld{t: t, held: map[string]*Session{}, names: map[string]string{}, ids: map[string]string{}}
 			tt.build(w, w.session(Header{ID: "s"}))
 			s := w.held["s"]
-			steps, err := Trace(s, s.Leaf(), func(id string) (*Session, error) { return w.held[id], nil }, "acme:claim")
+			steps, err := Trace(s, s.Leaf(), func(id string) (*Session, error) { return w.held[id], nil }, TraceWords{Claims: []string{"acme:claim"}, Callers: []string{"acme"}})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -390,7 +417,7 @@ func TestTraceFork(t *testing.T) {
 	}
 	own := w.say(f, "own")
 	for _, at := range []struct{ entry, base string }{{own, "sum"}, {a, "a"}} {
-		steps, err := Trace(f, at.entry, func(id string) (*Session, error) { return w.held[id], nil })
+		steps, err := Trace(f, at.entry, func(id string) (*Session, error) { return w.held[id], nil }, TraceWords{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -413,7 +440,7 @@ func TestTraceFork(t *testing.T) {
 func TestTraceErrors(t *testing.T) {
 	w := &traceWorld{t: t, held: map[string]*Session{}, names: map[string]string{}, ids: map[string]string{}}
 	s := w.session(Header{ID: "s"})
-	if _, err := Trace(s, "ghost", nil); !errors.Is(err, ErrNoEntry) {
+	if _, err := Trace(s, "ghost", nil, TraceWords{}); !errors.Is(err, ErrNoEntry) {
 		t.Errorf("Trace of a missing entry = %v, want ErrNoEntry", err)
 	}
 	e := NewItemEntry(openresponses.UserText("a"))
@@ -427,7 +454,7 @@ func TestTraceErrors(t *testing.T) {
 		{nil, ErrNoSession},
 		{func(string) (*Session, error) { return nil, broken }, broken},
 	} {
-		steps, err := Trace(s, s.Leaf(), tt.resolve)
+		steps, err := Trace(s, s.Leaf(), tt.resolve, TraceWords{})
 		if err != nil || len(steps) != 2 || !errors.Is(steps[1].Err, tt.want) {
 			t.Errorf("steps = %+v, %v; want the second to stop with %v", steps, err, tt.want)
 		}
