@@ -1430,6 +1430,10 @@ type CompactionEntry struct {
 	// Requested and Instructions are record members: neither is part of
 	// the context or of any request.
 	Instructions string `json:"-" member:"instructions"`
+	// Request is, in format 0.28, the request of the model call that wrote
+	// Summary, nil when the record holds none. It is a record member. A
+	// request member in another form is kept as written in Unknown.
+	Request *SummaryRequest `json:"-" member:"request"`
 }
 
 // EntryType returns "compaction".
@@ -1446,6 +1450,9 @@ type BranchSummaryEntry struct {
 	// Trust is, in format 0.15, the trust of the path From names, since
 	// the summary was made from that branch; see [CompactionEntry.Trust].
 	Trust *Trust `json:"-" member:"trust"`
+	// Request is, in format 0.28, the request of the model call that wrote
+	// Summary; see [CompactionEntry.Request].
+	Request *SummaryRequest `json:"-" member:"request"`
 }
 
 // EntryType returns "branch_summary".
@@ -2957,7 +2964,7 @@ func (e *CompactionEntry) MarshalJSON() ([]byte, error) {
 		return nil, errors.New("agentsession: compaction entry has no summary")
 	}
 	type plain CompactionEntry
-	if e.Trust == nil && !e.Requested && e.Instructions == "" {
+	if e.Trust == nil && !e.Requested && e.Instructions == "" && e.Request == nil {
 		return marshalEntry(TypeCompaction, &e.EntryBase, (*plain)(e))
 	}
 	if e.Instructions != "" && !e.Requested {
@@ -2966,17 +2973,18 @@ func (e *CompactionEntry) MarshalJSON() ([]byte, error) {
 	for _, m := range []struct {
 		key string
 		set bool
-	}{{"trust", e.Trust != nil}, {"requested", e.Requested}, {"instructions", e.Instructions != ""}} {
+	}{{"trust", e.Trust != nil}, {"requested", e.Requested}, {"instructions", e.Instructions != ""}, {"request", e.Request != nil}} {
 		if _, dup := e.Unknown[m.key]; dup && m.set {
 			return nil, fmt.Errorf("agentsession: compaction entry has %s both typed and unknown", m.key)
 		}
 	}
 	return marshalEntry(TypeCompaction, &e.EntryBase, struct {
 		*plain
-		Trust        *Trust `json:"trust,omitempty"`
-		Requested    bool   `json:"requested,omitempty"`
-		Instructions string `json:"instructions,omitempty"`
-	}{(*plain)(e), e.Trust, e.Requested, e.Instructions})
+		Trust        *Trust          `json:"trust,omitempty"`
+		Requested    bool            `json:"requested,omitempty"`
+		Instructions string          `json:"instructions,omitempty"`
+		Request      *SummaryRequest `json:"request,omitempty"`
+	}{(*plain)(e), e.Trust, e.Requested, e.Instructions, e.Request})
 }
 
 // UnmarshalJSON decodes the entry.
@@ -3031,6 +3039,8 @@ func (e *CompactionEntry) decodeMembers(data []byte, all map[string]json.RawMess
 	if e.Requested {
 		promote(&e.EntryBase, "instructions", &e.Instructions)
 	}
+	e.Request = nil
+	promote(&e.EntryBase, "request", &e.Request)
 	return nil
 }
 
@@ -3040,16 +3050,20 @@ func (e *BranchSummaryEntry) MarshalJSON() ([]byte, error) {
 		return nil, errors.New("agentsession: branch_summary entry has no summary")
 	}
 	type plain BranchSummaryEntry
-	if e.Trust == nil {
+	if e.Trust == nil && e.Request == nil {
 		return marshalEntry(TypeBranchSummary, &e.EntryBase, (*plain)(e))
 	}
-	if _, dup := e.Unknown["trust"]; dup {
+	if _, dup := e.Unknown["trust"]; dup && e.Trust != nil {
 		return nil, errors.New("agentsession: branch_summary entry has trust both typed and unknown")
+	}
+	if _, dup := e.Unknown["request"]; dup && e.Request != nil {
+		return nil, errors.New("agentsession: branch_summary entry has request both typed and unknown")
 	}
 	return marshalEntry(TypeBranchSummary, &e.EntryBase, struct {
 		*plain
-		Trust *Trust `json:"trust"`
-	}{(*plain)(e), e.Trust})
+		Trust   *Trust          `json:"trust,omitempty"`
+		Request *SummaryRequest `json:"request,omitempty"`
+	}{(*plain)(e), e.Trust, e.Request})
 }
 
 // UnmarshalJSON decodes the entry.
@@ -3081,6 +3095,8 @@ func (e *BranchSummaryEntry) decodeMembers(data []byte, all map[string]json.RawM
 	e.Summary = summary
 	e.Usage = aux.Usage
 	promoteTrust(&e.EntryBase, &e.Trust)
+	e.Request = nil
+	promote(&e.EntryBase, "request", &e.Request)
 	return nil
 }
 

@@ -303,7 +303,7 @@
           "type": "config"
         }
       },
-      "format": "agentsession/0.27",
+      "format": "agentsession/0.28",
       "leaf": "sha256:5c3c6af120a7839b0df467dea665e3212930126647c92b1c88d945c7d3cdc33c",
       "main": true,
       "records": [
@@ -312,7 +312,7 @@
         "decision",
         "queued"
       ],
-      "visible": "sha256:8523ddca95c8078f823785dbb5da2fe0a34278929528e7d7b05142b343f4ca5b"
+      "visible": "sha256:5a49f359ea4e2fdbbc8cbea4e44ce6d269b7030029cffe9072401997a97d21dd"
     },
     "openresponses": {
       "payload": "openresponses/2026-04-24"

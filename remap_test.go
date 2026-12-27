@@ -432,8 +432,8 @@ var coreStringMembers = map[string][]string{
 	TypeItem:          {"response", "source/ref", "source/source", "instructions_part/id", "instructions_part/[]/id"},
 	TypeResponse:      {"response_id", "model"},
 	TypeConfig:        {"model", "instructions", "instructions_parts/[]/id", "instructions_parts/[]/text", "instructions_omitted/[]/id", "instructions_omitted/[]/reason", "tools_removed/[]", "omit/outputs/text", "omit/outputs/groups/[]/text", "omit/images/placeholder"},
-	TypeCompaction:    {"instructions", "config/model", "config/instructions", "config/instructions_parts/[]/id", "config/instructions_parts/[]/text", "config/instructions_omitted/[]/id", "config/instructions_omitted/[]/reason", "config/instructions_omitted/[]/of", "config/omit/outputs/text", "config/omit/outputs/groups/[]/text", "config/omit/images/placeholder"},
-	TypeBranchSummary: {},
+	TypeCompaction:    {"instructions", "config/model", "config/instructions", "config/instructions_parts/[]/id", "config/instructions_parts/[]/text", "config/instructions_omitted/[]/id", "config/instructions_omitted/[]/reason", "config/instructions_omitted/[]/of", "config/omit/outputs/text", "config/omit/outputs/groups/[]/text", "config/omit/images/placeholder", "request/config/model", "request/config/instructions", "request/config/instructions_parts/[]/id", "request/config/instructions_parts/[]/text", "request/config/instructions_omitted/[]/id", "request/config/instructions_omitted/[]/reason", "request/config/instructions_omitted/[]/of", "request/config/omit/outputs/text", "request/config/omit/outputs/groups/[]/text", "request/config/omit/images/placeholder"},
+	TypeBranchSummary: {"request/config/model", "request/config/instructions", "request/config/instructions_parts/[]/id", "request/config/instructions_parts/[]/text", "request/config/instructions_omitted/[]/id", "request/config/instructions_omitted/[]/reason", "request/config/instructions_omitted/[]/of", "request/config/omit/outputs/text", "request/config/omit/outputs/groups/[]/text", "request/config/omit/images/placeholder"},
 	TypeRun:           {"run_id", "ref", "trigger/ref", "trigger/source"},
 	TypeDispatch:      {"idempotency_key"},
 	TypeDecision:      {"reason"},
@@ -601,7 +601,14 @@ var rfcNames = func() map[string][]rfcMember {
 	images := []rfcMember{{TypeConfig, "omit/images/before", roleEntry}, {TypeCompaction, "config/omit/images/before", roleEntry}}
 	of := []rfcMember{{TypeConfig, "instructions_omitted/[]/of", roleEntry}}
 	session := []rfcMember{{TypeLink, "session", roleSession}}
+	var request []rfcMember // the omit of a summary's request, on either entry
+	for _, typ := range []string{TypeCompaction, TypeBranchSummary} {
+		for _, at := range []string{"items/[]", "outputs/items/[]", "outputs/groups/[]/items/[]", "images/before"} {
+			request = append(request, rfcMember{typ, "request/config/omit/" + at, roleEntry})
+		}
+	}
 	return map[string][]rfcMember{
+		"request":              request,
 		"parent":               {{"", "parent", roleEntry}},
 		"parents":              {{"", "parents/[]/entry", roleEntry}, {"", "parents/[]/session", roleSession}},
 		"target":               targets,

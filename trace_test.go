@@ -308,7 +308,7 @@ func TestTrace(t *testing.T) {
 				w.t.Fatal(err)
 			}
 			w.add(s, "fold", c)
-		}, []string{"1 out subsession /" + elsewhere}},
+		}, []string{"1 fold compaction s/kept seen", "1 out subsession /" + elsewhere}},
 		{"a copied conversation", func(w *traceWorld, s *Session) {
 			o := w.session(Header{ID: "o"})
 			for _, n := range []string{"one", "two", "three"} {

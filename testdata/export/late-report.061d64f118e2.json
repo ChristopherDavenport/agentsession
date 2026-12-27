@@ -411,13 +411,13 @@
           "type": "item"
         }
       },
-      "format": "agentsession/0.27",
+      "format": "agentsession/0.28",
       "leaf": "sha256:061d64f118e23d7960dc61b2a0079edfa10724510779eddcb635a71cfadbbfde",
       "main": true,
       "records": [
         "dispatch"
       ],
-      "visible": "sha256:3ed2a24d5320f0063fae817f03429a3f795ded22a9a772d097beb0f26aedb31f"
+      "visible": "sha256:8a2b07ac712398a4f497b0d9dbc6943afab1a6e4ddbceebd9113653649641d45"
     },
     "links": [
       {

@@ -1,0 +1,417 @@
+{
+  "schema_version": "ATIF-v1.8",
+  "session_id": "01995b2a-0000-7000-8000-0000000000f8",
+  "trajectory_id": "sha256:f83a0386e1857116800ec72d8a1e46989e04bc108626600d772cb7ba80f619db",
+  "agent": {
+    "name": "fixture",
+    "version": "1",
+    "model_name": "gpt-5"
+  },
+  "steps": [
+    {
+      "step_id": 1,
+      "timestamp": "2026-12-26T09:00:09Z",
+      "source": "system",
+      "message": "Summary: a cat.",
+      "observation": {
+        "results": [
+          {
+            "content": "Summary: a cat."
+          }
+        ]
+      },
+      "is_copied_context": true,
+      "extra": {
+        "agentsession": {
+          "entry_id": "sha256:afcdfc603ff6a3ff43768579c5f331939ac197c5c034858256588da4a04b7f1c",
+          "visible": "sha256:09e03837a50c345f9550264e5146a2ba6d59c1a079288625cc1fe762a3818f10"
+        },
+        "context_management": {
+          "boundary": "replace",
+          "type": "compaction"
+        },
+        "first_kept": "sha256:9dd55786f54c476464a82d09668d6f509d1a3b8b9fe6017a8bd0faf820186295",
+        "openresponses": {
+          "item": {
+            "type": "message",
+            "role": "user",
+            "content": [
+              {
+                "type": "input_text",
+                "text": "Summary: a cat."
+              }
+            ]
+          },
+          "pinned": [
+            {
+              "type": "message",
+              "role": "user",
+              "content": [
+                {
+                  "type": "input_text",
+                  "text": "Pinned."
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "step_id": 2,
+      "timestamp": "2026-12-26T09:00:06Z",
+      "source": "user",
+      "message": "And its colour?",
+      "is_copied_context": true,
+      "extra": {
+        "agentsession": {
+          "entry_id": "sha256:9dd55786f54c476464a82d09668d6f509d1a3b8b9fe6017a8bd0faf820186295",
+          "visible": "sha256:c22078970b628a757649aa21b3b64de46a33c7e51e09ea3265ea7ea3e25a550b"
+        },
+        "openresponses": {
+          "item": {
+            "type": "message",
+            "role": "user",
+            "content": [
+              {
+                "type": "input_text",
+                "text": "And its colour?"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "step_id": 3,
+      "timestamp": "2026-12-26T09:00:08Z",
+      "source": "agent",
+      "model_name": "gpt-5",
+      "message": "Black.",
+      "is_copied_context": true,
+      "llm_call_count": 1,
+      "extra": {
+        "agentsession": {
+          "entry_id": "sha256:53fdbf59607c82236c434bdf82182dc589208ecf3ba0403cdd00c2a09a2b6998",
+          "visible": "sha256:a6d4a1feb6bf2c9382b6e87c6f11d3d5cd8232f90e6ec674b708fa0ffd1d8dbf"
+        },
+        "item_entry_ids": [
+          "sha256:cfa463773754df67dc3e11b7415b5f714505ed57d6c66aa417dd5517737027e4"
+        ],
+        "openresponses": {
+          "items": [
+            {
+              "type": "message",
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "Black.",
+                  "annotations": []
+                }
+              ]
+            }
+          ],
+          "response": {
+            "entry_id": "sha256:53fdbf59607c82236c434bdf82182dc589208ecf3ba0403cdd00c2a09a2b6998",
+            "model": "gpt-5",
+            "request_hash": "sha256:f98d9421442745525e64784a0520d89f6ba7e8bb1869c093f378ebf3eaed020b",
+            "response_id": "resp_2",
+            "status": "completed",
+            "ts": "2026-12-26T09:00:08Z"
+          }
+        }
+      }
+    },
+    {
+      "step_id": 4,
+      "timestamp": "2026-12-26T09:00:10Z",
+      "source": "user",
+      "message": "Its name?",
+      "extra": {
+        "agentsession": {
+          "entry_id": "sha256:43756bf90dc3e1caed6065ade837073585b3fa4ba6266438384cc9c66c23afa4",
+          "visible": "sha256:05f218f60b5d8add571049e3dfb3b633ea0e7b2b8575359656a3181e7959eb9e"
+        },
+        "openresponses": {
+          "item": {
+            "type": "message",
+            "role": "user",
+            "content": [
+              {
+                "type": "input_text",
+                "text": "Its name?"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "step_id": 5,
+      "timestamp": "2026-12-26T09:00:16Z",
+      "source": "system",
+      "message": "The other branch: thanks.",
+      "is_copied_context": true,
+      "extra": {
+        "agentsession": {
+          "entry_id": "sha256:28c7d10a150124ab9ef26035d44aaa6a35bfcdf1f963d8dbd9d1bb0e13dcbb8c",
+          "visible": "sha256:c7c3aa8f5f922bf775c69448595de5ae7c420503c087bf6a114aeaa08e893dd8"
+        },
+        "branch_from": "sha256:dd58a701623d62eb4b6687e529fa11b643a20d58a206c3ea3f98b027b4754772",
+        "openresponses": {
+          "item": {
+            "type": "message",
+            "role": "user",
+            "content": [
+              {
+                "type": "input_text",
+                "text": "The other branch: thanks."
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "step_id": 6,
+      "timestamp": "2026-12-26T09:00:17Z",
+      "source": "user",
+      "message": "Go on.",
+      "extra": {
+        "agentsession": {
+          "entry_id": "sha256:bf766f9ed26022c6e43e33fc679b57ae32782e2a5da86983647dd17e22c68c37",
+          "visible": "sha256:226948fda9a4893973f519e3a7711a6800351b0411c6ae4fa041d23fb3443525"
+        },
+        "openresponses": {
+          "item": {
+            "type": "message",
+            "role": "user",
+            "content": [
+              {
+                "type": "input_text",
+                "text": "Go on."
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "step_id": 7,
+      "timestamp": "2026-12-26T09:00:19Z",
+      "source": "agent",
+      "model_name": "gpt-5",
+      "message": "Done.",
+      "llm_call_count": 1,
+      "extra": {
+        "agentsession": {
+          "entry_id": "sha256:f83a0386e1857116800ec72d8a1e46989e04bc108626600d772cb7ba80f619db",
+          "visible": "sha256:3aa8dae6cfe961396aa8a40daa160f9effcceecad8ee80a99c6f74fc0ee17459"
+        },
+        "item_entry_ids": [
+          "sha256:75d9c891c4985a952dd1138c8169b2c3cb327b46912cb27927ab8a64de64f6cd"
+        ],
+        "openresponses": {
+          "items": [
+            {
+              "type": "message",
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "Done.",
+                  "annotations": []
+                }
+              ]
+            }
+          ],
+          "response": {
+            "entry_id": "sha256:f83a0386e1857116800ec72d8a1e46989e04bc108626600d772cb7ba80f619db",
+            "model": "gpt-5",
+            "request_hash": "sha256:7a9e53dea12df7fb2323c0d5671f15a4b0a1814927ee580ff3f8cf4d1ab49ac3",
+            "response_id": "resp_4",
+            "status": "completed",
+            "ts": "2026-12-26T09:00:19Z"
+          }
+        }
+      }
+    }
+  ],
+  "notes": "total_steps counts the path's 5 model call(s), each response's attempts, folds, branch summaries and calls recorded with their usage alone, and not its 7 steps. The steps are the context after compaction and leave out 1 model call(s) that were folded away; final_metrics totals the whole path.",
+  "final_metrics": {
+    "total_prompt_tokens": 0,
+    "total_completion_tokens": 0,
+    "total_cached_tokens": 0,
+    "total_steps": 5
+  },
+  "extra": {
+    "agentsession": {
+      "cwd": "/home/u/proj",
+      "entries": {
+        "sha256:28c7d10a150124ab9ef26035d44aaa6a35bfcdf1f963d8dbd9d1bb0e13dcbb8c": {
+          "body": {
+            "from": "sha256:dd58a701623d62eb4b6687e529fa11b643a20d58a206c3ea3f98b027b4754772",
+            "request": {
+              "config": {
+                "model": "gpt-5-nano",
+                "reasoning": {
+                  "effort": "none",
+                  "summary": null
+                },
+                "extra": {
+                  "max_output_tokens": 8192
+                }
+              },
+              "items": [
+                {
+                  "type": "message",
+                  "role": "user",
+                  "content": [
+                    {
+                      "type": "input_text",
+                      "text": "Summarise the conversation."
+                    }
+                  ]
+                }
+              ],
+              "request_hash": "sha256:afc5fe7ee758310d1defc07776654100b44ac356fec6416a7eccec24ac8ffb86"
+            },
+            "summary": {
+              "type": "message",
+              "role": "user",
+              "content": [
+                {
+                  "type": "input_text",
+                  "text": "The other branch: thanks."
+                }
+              ]
+            }
+          },
+          "parent": "sha256:43756bf90dc3e1caed6065ade837073585b3fa4ba6266438384cc9c66c23afa4",
+          "ts": "2026-12-26T09:00:16Z",
+          "type": "branch_summary"
+        },
+        "sha256:43756bf90dc3e1caed6065ade837073585b3fa4ba6266438384cc9c66c23afa4": {
+          "parent": "sha256:afcdfc603ff6a3ff43768579c5f331939ac197c5c034858256588da4a04b7f1c",
+          "ts": "2026-12-26T09:00:10Z",
+          "type": "item"
+        },
+        "sha256:53fdbf59607c82236c434bdf82182dc589208ecf3ba0403cdd00c2a09a2b6998": {
+          "parent": "sha256:cfa463773754df67dc3e11b7415b5f714505ed57d6c66aa417dd5517737027e4",
+          "ts": "2026-12-26T09:00:08Z",
+          "type": "response"
+        },
+        "sha256:75d9c891c4985a952dd1138c8169b2c3cb327b46912cb27927ab8a64de64f6cd": {
+          "body": {
+            "response": "resp_4"
+          },
+          "parent": "sha256:bf766f9ed26022c6e43e33fc679b57ae32782e2a5da86983647dd17e22c68c37",
+          "ts": "2026-12-26T09:00:18Z",
+          "type": "item"
+        },
+        "sha256:9dd55786f54c476464a82d09668d6f509d1a3b8b9fe6017a8bd0faf820186295": {
+          "parent": "sha256:51b8f1272e138e206ab8e991cee1ac9cd57092c1d550ae54dd5e8472be3be65f",
+          "ts": "2026-12-26T09:00:06Z",
+          "type": "item"
+        },
+        "sha256:afcdfc603ff6a3ff43768579c5f331939ac197c5c034858256588da4a04b7f1c": {
+          "body": {
+            "config": {
+              "model": "gpt-5",
+              "instructions": "Be brief."
+            },
+            "first_kept": "sha256:9dd55786f54c476464a82d09668d6f509d1a3b8b9fe6017a8bd0faf820186295",
+            "pinned": [
+              {
+                "type": "message",
+                "role": "user",
+                "content": [
+                  {
+                    "type": "input_text",
+                    "text": "Pinned."
+                  }
+                ]
+              }
+            ],
+            "request": {
+              "config": {
+                "model": "gpt-5-nano",
+                "reasoning": {
+                  "effort": "none",
+                  "summary": null
+                },
+                "omit": {
+                  "items": [
+                    "sha256:b384a8de3bc49edab68aab755742ff743dcad5a2d0f6d5f4e22708d028e2f693"
+                  ],
+                  "images": {
+                    "keep": 0,
+                    "placeholder": "[image not shown]"
+                  }
+                },
+                "extra": {
+                  "max_output_tokens": 8192
+                }
+              },
+              "items": [
+                {
+                  "type": "message",
+                  "role": "user",
+                  "content": [
+                    {
+                      "type": "input_text",
+                      "text": "Summarise the conversation."
+                    }
+                  ]
+                }
+              ],
+              "request_hash": "sha256:ac145444fa6da2752500e1293d4f74ca0e19aa6ccc8a1eb8070150d09113d581"
+            },
+            "summary": {
+              "type": "message",
+              "role": "user",
+              "content": [
+                {
+                  "type": "input_text",
+                  "text": "Summary: a cat."
+                }
+              ]
+            }
+          },
+          "parent": "sha256:53fdbf59607c82236c434bdf82182dc589208ecf3ba0403cdd00c2a09a2b6998",
+          "ts": "2026-12-26T09:00:09Z",
+          "type": "compaction"
+        },
+        "sha256:bf766f9ed26022c6e43e33fc679b57ae32782e2a5da86983647dd17e22c68c37": {
+          "parent": "sha256:28c7d10a150124ab9ef26035d44aaa6a35bfcdf1f963d8dbd9d1bb0e13dcbb8c",
+          "ts": "2026-12-26T09:00:17Z",
+          "type": "item"
+        },
+        "sha256:cfa463773754df67dc3e11b7415b5f714505ed57d6c66aa417dd5517737027e4": {
+          "body": {
+            "response": "resp_2"
+          },
+          "parent": "sha256:9dd55786f54c476464a82d09668d6f509d1a3b8b9fe6017a8bd0faf820186295",
+          "ts": "2026-12-26T09:00:07Z",
+          "type": "item"
+        },
+        "sha256:f83a0386e1857116800ec72d8a1e46989e04bc108626600d772cb7ba80f619db": {
+          "parent": "sha256:75d9c891c4985a952dd1138c8169b2c3cb327b46912cb27927ab8a64de64f6cd",
+          "ts": "2026-12-26T09:00:19Z",
+          "type": "response"
+        }
+      },
+      "format": "agentsession/0.28",
+      "leaf": "sha256:f83a0386e1857116800ec72d8a1e46989e04bc108626600d772cb7ba80f619db",
+      "main": true,
+      "visible": "sha256:2b306a6d209319d4507a07e12cab0f6f7cc17e12a4c9cabe9203e6e21f7529ec"
+    },
+    "openresponses": {
+      "payload": "openresponses/2026-04-24"
+    },
+    "preferred_over": [
+      "sha256:dd58a701623d62eb4b6687e529fa11b643a20d58a206c3ea3f98b027b4754772"
+    ]
+  }
+}

@@ -27,6 +27,12 @@ const (
 	// TraceBranchSummary: the summary was made from the branch ending at
 	// the point.
 	TraceBranchSummary = "branch_summary"
+	// TraceCompaction: the compaction's summary was made from the path up
+	// to the point, the entry the compaction was written after, as far as
+	// its first_kept. The path is the one the list walks, so the step is
+	// Seen, and [Session.RequestContext] of the compaction gives what the
+	// model that wrote the summary was sent, where the record holds it.
+	TraceCompaction = "compaction"
 	// TraceBase: the session is a fork and opens with the path to the
 	// point, which another session wrote.
 	TraceBase = "base"
@@ -117,7 +123,9 @@ type TraceWords struct {
 // compaction folded and what an omit left out is walked with the rest, and
 // so is what came in after the last request: the list may show more than
 // one request held, and never less. [Session.Verify] says whether the
-// request of a response on the way can be rebuilt.
+// request of a response on the way can be rebuilt, and that of a summary,
+// whose entry is the one a [TraceCompaction] or [TraceBranchSummary] step
+// names.
 //
 // It follows parents, copied_from, a branch summary's from, the subsession
 // and peer links of the path, each from the output it answered or the late
@@ -358,6 +366,10 @@ func (t *tracer) walk(s *Session, at int) {
 				p.Edge, p.Session, p.Point = TraceCopiedFrom, c.Session, c.Entry
 				t.step(p, nil)
 			}
+		case *CompactionEntry:
+			p := st
+			p.Edge, p.Session, p.Point = TraceCompaction, self, b.Parent
+			t.step(p, nil)
 		case *BranchSummaryEntry:
 			p := st
 			p.Edge, p.Session, p.Point = TraceBranchSummary, self, v.From

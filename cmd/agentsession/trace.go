@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"fmt"
 	"io"
 	"slices"
@@ -121,8 +120,8 @@ func printStep(w io.Writer, st agentsession.TraceStep) {
 }
 
 // printRequests prints, under a step, whether the request of each
-// response on the path to its point, and of the one that made the item
-// there, is the one its hash was taken of, each response once.
+// response on the path to its point, of the one that made the item there
+// and of each summary is the one its hash was taken of, each once.
 func printRequests(w io.Writer, s *agentsession.Session, st agentsession.TraceStep, checked map[string]bool) {
 	path := s.Path(st.Point)
 	// The response that made an item is written after it.
@@ -137,18 +136,18 @@ func printRequests(w io.Writer, s *agentsession.Session, st agentsession.TraceSt
 	verified, unhashed := 0, 0
 	var failed []string
 	for _, e := range path {
-		r, ok := e.(*agentsession.ResponseEntry)
-		if !ok || checked[r.ID] {
+		id := e.Base().ID
+		if !makesRequest(e) || checked[id] {
 			continue
 		}
-		checked[r.ID] = true
-		switch err := s.Verify(r.ID); {
+		checked[id] = true
+		switch err := s.Verify(id); {
 		case err == nil:
 			verified++
-		case errors.Is(err, agentsession.ErrNoHash):
+		case unverifiable(s, id, err):
 			unhashed++
 		default:
-			failed = append(failed, shortID(r.ID)+"  "+escape(strings.TrimPrefix(err.Error(), "agentsession: ")))
+			failed = append(failed, shortID(id)+"  "+escape(strings.TrimPrefix(err.Error(), "agentsession: ")))
 		}
 	}
 	if verified+unhashed+len(failed) == 0 {

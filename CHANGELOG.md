@@ -7,6 +7,25 @@ versions may break the API.
 
 ## Unreleased
 
+- **Breaking (format): Format 0.28 (RFC 0001, draft 0.28).** `Format`
+  and `FormatMinor` name 0.28, so a writer raises every file it appends
+  to and a reader of 0.27 refuses it; a 0.5 to 0.27 file reads as it
+  stands and no entry hash moves. The generated fixtures, the otel
+  copies and the export goldens carry the new header.
+- **Added: the request of a summary (RFC 0001, Request of a summary,
+  since 0.28).** `CompactionEntry.Request` and
+  `BranchSummaryEntry.Request`, a `SummaryRequest`, hold what the path
+  does not of the request that wrote the summary: `Config`, its settings,
+  whose `Omit` says what was left out or sent as a placeholder, `Items`,
+  the prompt added, and `RequestHash`. `RequestContext`, `PresentedFor`
+  and `Verify` take such an entry's ID, and `Verify` tells a request that
+  matches, one that does not (`ErrHashMismatch`) and one there is nothing
+  to check of (`ErrNoHash`) apart. `SummaryHashFor` computes the hash for
+  a writer to compare with the request it sent, and for a redactor: a
+  `Rewriter` removes the original's. `SummaryRequestOf` reads the member
+  of either entry. `Trace` has a step for each compaction
+  (`TraceCompaction`), and `agentsession verify` and `trace -requests`
+  check summaries beside responses.
 - **Added: `Trace`, the walk back from an entry.** `Trace(s, entry,
   resolve, words)` lists every other session and point that fed an
   entry (`TraceStep`), depth first, along `parents`, `subsession`, `peer`

@@ -1,0 +1,122 @@
+{
+  "schema_version": "ATIF-v1.8",
+  "session_id": "01995b2a-0000-7000-8000-0000000000f8",
+  "trajectory_id": "sha256:dd58a701623d62eb4b6687e529fa11b643a20d58a206c3ea3f98b027b4754772",
+  "agent": {
+    "name": "fixture",
+    "version": "1",
+    "model_name": "gpt-5"
+  },
+  "steps": [
+    {
+      "step_id": 1,
+      "timestamp": "2026-12-26T09:00:15Z",
+      "source": "system",
+      "message": "Summary: a black cat, unnamed.",
+      "observation": {
+        "results": [
+          {
+            "content": "Summary: a black cat, unnamed."
+          }
+        ]
+      },
+      "is_copied_context": true,
+      "extra": {
+        "agentsession": {
+          "entry_id": "sha256:dd58a701623d62eb4b6687e529fa11b643a20d58a206c3ea3f98b027b4754772",
+          "visible": "sha256:bfd7eeec4763f57f914a243b00b2dca8bd33534b92580b53039b3bb409d59811"
+        },
+        "context_management": {
+          "boundary": "replace",
+          "type": "compaction"
+        },
+        "first_kept": "sha256:f7ba1e57c8e31646141c0fa85177792d2f4b03fe3f2dd88a1bd3f1a8643c89a2",
+        "openresponses": {
+          "item": {
+            "type": "message",
+            "role": "user",
+            "content": [
+              {
+                "type": "input_text",
+                "text": "Summary: a black cat, unnamed."
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "step_id": 2,
+      "timestamp": "2026-12-26T09:00:14Z",
+      "source": "user",
+      "message": "Thanks.",
+      "is_copied_context": true,
+      "extra": {
+        "agentsession": {
+          "entry_id": "sha256:f7ba1e57c8e31646141c0fa85177792d2f4b03fe3f2dd88a1bd3f1a8643c89a2",
+          "visible": "sha256:30672619155bdc68819c979f4301fda30d4fd4f64f6710e68e8c5e3450b1bd35"
+        },
+        "openresponses": {
+          "item": {
+            "type": "message",
+            "role": "user",
+            "content": [
+              {
+                "type": "input_text",
+                "text": "Thanks."
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "notes": "total_steps counts the path's 6 model call(s), each response's attempts, folds, branch summaries and calls recorded with their usage alone, and not its 2 steps. The steps are the context after compaction and leave out 5 model call(s) that were folded away; final_metrics totals the whole path.",
+  "final_metrics": {
+    "total_prompt_tokens": 0,
+    "total_completion_tokens": 0,
+    "total_cached_tokens": 0,
+    "total_steps": 6
+  },
+  "extra": {
+    "abandoned_at": "sha256:43756bf90dc3e1caed6065ade837073585b3fa4ba6266438384cc9c66c23afa4",
+    "agentsession": {
+      "cwd": "/home/u/proj",
+      "entries": {
+        "sha256:dd58a701623d62eb4b6687e529fa11b643a20d58a206c3ea3f98b027b4754772": {
+          "body": {
+            "config": {
+              "model": "gpt-5",
+              "instructions": "Be brief."
+            },
+            "first_kept": "sha256:f7ba1e57c8e31646141c0fa85177792d2f4b03fe3f2dd88a1bd3f1a8643c89a2",
+            "summary": {
+              "type": "message",
+              "role": "user",
+              "content": [
+                {
+                  "type": "input_text",
+                  "text": "Summary: a black cat, unnamed."
+                }
+              ]
+            }
+          },
+          "parent": "sha256:f7ba1e57c8e31646141c0fa85177792d2f4b03fe3f2dd88a1bd3f1a8643c89a2",
+          "ts": "2026-12-26T09:00:15Z",
+          "type": "compaction"
+        },
+        "sha256:f7ba1e57c8e31646141c0fa85177792d2f4b03fe3f2dd88a1bd3f1a8643c89a2": {
+          "parent": "sha256:a4538405d0139dc6af4cd71049bc10cf65b2261a0a2f6fa0aa1163ebca35cf94",
+          "ts": "2026-12-26T09:00:14Z",
+          "type": "item"
+        }
+      },
+      "format": "agentsession/0.28",
+      "leaf": "sha256:dd58a701623d62eb4b6687e529fa11b643a20d58a206c3ea3f98b027b4754772",
+      "visible": "sha256:b008f44621205c477fb91187f7a7d3849222913765bb76f5d80a4fc178b92a20"
+    },
+    "openresponses": {
+      "payload": "openresponses/2026-04-24"
+    }
+  }
+}

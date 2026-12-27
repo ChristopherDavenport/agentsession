@@ -1568,10 +1568,12 @@ func validateEntry(e Entry) error {
 		if v.Summary == nil {
 			return errors.New("agentsession: compaction entry has no summary")
 		}
+		return checkSummaryRequest(v.Request)
 	case *BranchSummaryEntry:
 		if v.Summary == nil {
 			return errors.New("agentsession: branch_summary entry has no summary")
 		}
+		return checkSummaryRequest(v.Request)
 	case *ConfigEntry:
 		return validateConfig(v)
 	case *EnvEntry:

@@ -1,0 +1,414 @@
+package agentsession
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/ChristopherDavenport/openresponses"
+)
+
+// fixtures028 are the 0.28 conformance fixtures, each built natively by
+// its function, as for fixtures026.
+var fixtures028 = map[string]func(t *testing.T) *Session{
+	"summary-request":     func(t *testing.T) *Session { return summaryRequestFixture(t, "Summarise the conversation.") },
+	"bad-summary-request": func(t *testing.T) *Session { return summaryRequestFixture(t, "Summarise the conversation!") },
+}
+
+// writeFixtures028 writes the 0.28 fixtures.
+func writeFixtures028(t *testing.T) {
+	t.Helper()
+	for name, build := range fixtures028 {
+		var buf bytes.Buffer
+		if err := Write(&buf, build(t)); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join("testdata", "sessions", name+".jsonl"), buf.Bytes(), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+const summaryPrompt = "Summarise the conversation."
+
+// sentHash is the hash of the request a summariser was sent, written out
+// here item by item, so a fixture's hash does not come from the rebuild it
+// is to check.
+func sentHash(t *testing.T, input ...openresponses.Item) string {
+	t.Helper()
+	store, limit := false, 8192
+	h, err := RequestHash(openresponses.Request{
+		Model: "gpt-5-nano", Reasoning: openresponses.ReasoningConfig{Effort: openresponses.ReasoningEffortNone},
+		MaxOutputTokens: &limit, Input: input, Store: &store,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return h
+}
+
+// summaryRequest is the request recorded for a summary, sent with input.
+func summaryRequest(t *testing.T, prompt string, omit Omit, input ...openresponses.Item) *SummaryRequest {
+	t.Helper()
+	return &SummaryRequest{
+		Config: Settings{
+			Model: "gpt-5-nano", Reasoning: openresponses.ReasoningConfig{Effort: openresponses.ReasoningEffortNone},
+			Omit: omit, Extra: map[string]json.RawMessage{"max_output_tokens": json.RawMessage("8192")},
+		},
+		Items:       openresponses.Items{openresponses.UserText(prompt)},
+		RequestHash: sentHash(t, append(input, openresponses.UserText(summaryPrompt))...),
+	}
+}
+
+// summaryRequestFixture builds the session summary-request.jsonl holds: a
+// conversation with an image and a reasoning item, a first fold whose
+// request left the one out and sent a placeholder for the other, a second
+// whose input holds the first's summary and pin, a third that records no
+// request, and a branch summary that records its own. prompt is what each
+// request is recorded to have added, and each hash is of one that added
+// summaryPrompt.
+func summaryRequestFixture(t *testing.T, prompt string) *Session {
+	t.Helper()
+	s, must, _ := fixtureSession(t, Header{ID: "01995b2a-0000-7000-8000-0000000000f8"}, "2026-12-26T09:00:00Z")
+	user, model := openresponses.UserText, openresponses.AssistantText
+	say := func(id, text string) {
+		t.Helper()
+		sent := fixtureHash(t, s)
+		must(&ItemEntry{Item: model(text), ResponseID: id})
+		must(&ResponseEntry{ResponseID: id, Model: "gpt-5", Status: openresponses.ResponseStatusCompleted, RequestHash: sent})
+	}
+	fold := func(firstKept, summary string, pinned openresponses.Items, req *SummaryRequest) string {
+		t.Helper()
+		ctx, err := s.Context()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return must(&CompactionEntry{FirstKept: firstKept, Summary: user(summary), Pinned: pinned, Config: ctx.Settings, Request: req})
+	}
+	image := func(part openresponses.Content) *openresponses.Message {
+		return &openresponses.Message{Role: openresponses.RoleUser, Content: openresponses.Contents{&openresponses.InputText{Text: "What is this?"}, part}}
+	}
+	must(&ConfigEntry{Model: "gpt-5", Instructions: ptr("Be brief.")})
+	must(NewItemEntry(image(&openresponses.InputImage{ImageURL: "data:image/png;base64,iVBORw0KGgo="})))
+	sent := fixtureHash(t, s)
+	reasoning := must(&ItemEntry{Item: &openresponses.ReasoningItem{ID: "rs_1", EncryptedContent: "opaque"}, ResponseID: "resp_1"})
+	must(&ItemEntry{Item: model("A cat."), ResponseID: "resp_1"})
+	must(&ResponseEntry{ResponseID: "resp_1", Model: "gpt-5", Status: openresponses.ResponseStatusCompleted, RequestHash: sent})
+	second := must(NewItemEntry(user("And its colour?")))
+	say("resp_2", "Black.")
+	said := "[image not shown]"
+	fold(second, "Summary: a cat.", openresponses.Items{user("Pinned.")}, summaryRequest(t, prompt,
+		Omit{Items: []string{reasoning}, Images: &OmitImages{Placeholder: said}},
+		image(&openresponses.InputText{Text: said}), model("A cat.")))
+	third := must(NewItemEntry(user("Its name?")))
+	say("resp_3", "Unknown.")
+	fold(third, "Summary: a black cat.", nil, summaryRequest(t, prompt, Omit{},
+		user("Summary: a cat."), user("Pinned."), user("And its colour?"), model("Black.")))
+	fourth := must(NewItemEntry(user("Thanks.")))
+	left := fold(fourth, "Summary: a black cat, unnamed.", nil, nil)
+	if err := s.Branch(third); err != nil {
+		t.Fatal(err)
+	}
+	must(&BranchSummaryEntry{From: left, Summary: user("The other branch: thanks."), Request: summaryRequest(t, prompt, Omit{},
+		user("Summary: a black cat, unnamed."), user("Thanks."))})
+	must(NewItemEntry(user("Go on.")))
+	say("resp_4", "Done.")
+	return s
+}
+
+// summaries returns the entries of s that hold a summary.
+func summaries(s *Session) []Entry {
+	var out []Entry
+	for _, e := range s.Entries() {
+		if isSummary(e) {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+// TestSummaryRequestFixture reads the fixtures: each summary's request
+// rebuilds to the hash of what was sent, the fold that records none has
+// nothing to check, and where the prompt recorded is not the one sent each
+// is a mismatch. The responses verify in both.
+func TestSummaryRequestFixture(t *testing.T) {
+	for name, want := range map[string]error{"summary-request": nil, "bad-summary-request": ErrHashMismatch} {
+		checkBuilt(t, name)
+		s := loadFixture(t, name)
+		for i, e := range summaries(s) {
+			want := want
+			if i == 2 {
+				want = ErrNoHash
+			}
+			if err := s.Verify(e.Base().ID); !errors.Is(err, want) || errors.Is(err, ErrOmitDivergence) {
+				t.Errorf("%s: summary %d: %v, want %v", name, i, err, want)
+			}
+		}
+		for _, e := range s.Entries() {
+			if r, ok := e.(*ResponseEntry); ok {
+				if err := s.Verify(r.ID); err != nil {
+					t.Errorf("%s: %s: %v", name, r.ResponseID, err)
+				}
+			}
+		}
+		if err := s.VerifyRecords(s.Leaf()); err != nil {
+			t.Errorf("%s: VerifyRecords: %v", name, err)
+		}
+	}
+	// What was left out and replaced is told from what was sent.
+	s := loadFixture(t, "summary-request")
+	ctx, err := s.RequestContext(summaries(s)[0].Base().ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ctx.OmittedItems) != 1 || len(ctx.ReplacedItems) != 1 || ctx.ReplacedItems[0].Reason != OmitImagesReason {
+		t.Errorf("left out %+v, replaced %+v", ctx.OmittedItems, ctx.ReplacedItems)
+	}
+	if ctx.Settings.Instructions != "" || ctx.Settings.Model != "gpt-5-nano" {
+		t.Errorf("settings of the path were inherited: %+v", ctx.Settings)
+	}
+}
+
+// foldWith is a session of a reasoning item, an answer and an image folded
+// by req, and the compaction's ID.
+func foldWith(t *testing.T, req func(ids map[string]string) *SummaryRequest) (*Session, string) {
+	t.Helper()
+	w := &traceWorld{t: t, names: map[string]string{}, ids: map[string]string{}, held: map[string]*Session{}}
+	s := w.session(Header{ID: "s"})
+	w.add(s, "config", &ConfigEntry{Model: "gpt-5"})
+	w.add(s, "image", NewItemEntry(&openresponses.Message{Role: openresponses.RoleUser, Content: openresponses.Contents{&openresponses.InputImage{ImageURL: "https://x/a.png"}}}))
+	w.add(s, "reasoning", NewItemEntry(&openresponses.ReasoningItem{ID: "rs", EncryptedContent: "opaque"}))
+	w.add(s, "answer", NewItemEntry(openresponses.AssistantText("answer")))
+	kept := w.say(s, "kept")
+	return s, w.add(s, "fold", &CompactionEntry{FirstKept: kept, Summary: openresponses.UserText("sum"), Config: Settings{Model: "gpt-5"}, Request: req(w.ids)})
+}
+
+// TestVerifySummary: each way a request can differ from what the path
+// holds, and each answer Verify gives.
+func TestVerifySummary(t *testing.T) {
+	image := &openresponses.Message{Role: openresponses.RoleUser, Content: openresponses.Contents{&openresponses.InputImage{ImageURL: "https://x/a.png"}}}
+	shown := &openresponses.Message{Role: openresponses.RoleUser, Content: openresponses.Contents{&openresponses.InputText{Text: "[image]"}}}
+	reasoning := &openresponses.ReasoningItem{ID: "rs", EncryptedContent: "opaque"}
+	answer := openresponses.AssistantText("answer")
+	images := &OmitImages{Placeholder: "[image]"}
+	tests := []struct {
+		name string
+		req  func(ids map[string]string) *SummaryRequest
+		want error
+	}{
+		{"the whole context", func(map[string]string) *SummaryRequest {
+			return summaryRequest(t, summaryPrompt, Omit{}, image, reasoning, answer)
+		}, nil},
+		{"a reasoning item left out", func(ids map[string]string) *SummaryRequest {
+			return summaryRequest(t, summaryPrompt, Omit{Items: []string{ids["reasoning"]}}, image, answer)
+		}, nil},
+		{"a reasoning item left out and not said", func(map[string]string) *SummaryRequest {
+			return summaryRequest(t, summaryPrompt, Omit{}, image, answer)
+		}, ErrHashMismatch},
+		{"an image replaced", func(map[string]string) *SummaryRequest {
+			return summaryRequest(t, summaryPrompt, Omit{Images: images}, shown, reasoning, answer)
+		}, nil},
+		{"an image replaced and not said", func(map[string]string) *SummaryRequest {
+			return summaryRequest(t, summaryPrompt, Omit{}, shown, reasoning, answer)
+		}, ErrHashMismatch},
+		{"an image sent and said replaced", func(map[string]string) *SummaryRequest {
+			return summaryRequest(t, summaryPrompt, Omit{Images: images}, image, reasoning, answer)
+		}, ErrOmitDivergence},
+		{"a byte of the prompt changed", func(map[string]string) *SummaryRequest {
+			return summaryRequest(t, "summarise the conversation.", Omit{}, image, reasoning, answer)
+		}, ErrHashMismatch},
+		{"a request with no hash", func(map[string]string) *SummaryRequest {
+			r := summaryRequest(t, summaryPrompt, Omit{}, image, reasoning, answer)
+			r.RequestHash = ""
+			return r
+		}, ErrNoHash},
+		{"no request, as before 0.28", func(map[string]string) *SummaryRequest { return nil }, ErrNoHash},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s, fold := foldWith(t, tt.req)
+			for _, s := range []*Session{s, reread(t, s)} {
+				err := s.Verify(fold)
+				if !errors.Is(err, tt.want) {
+					t.Errorf("Verify = %v, want %v", err, tt.want)
+				}
+				if errors.Is(err, ErrHashMismatch) && errors.Is(err, ErrNoHash) {
+					t.Errorf("Verify = %v: a mismatch and nothing to check", err)
+				}
+			}
+		})
+	}
+}
+
+// TestSummaryOfAnEarlierWindow: a fold whose first kept entry is before an
+// earlier fold on the path was sent that fold's summary and what the two
+// windows share, and nothing from its own first_kept on.
+func TestSummaryOfAnEarlierWindow(t *testing.T) {
+	w := &traceWorld{t: t, names: map[string]string{}, ids: map[string]string{}, held: map[string]*Session{}}
+	s := w.session(Header{ID: "s"})
+	for _, name := range []string{"a", "b", "c"} {
+		w.say(s, name)
+	}
+	user := openresponses.UserText
+	w.add(s, "one", &CompactionEntry{FirstKept: w.ids["b"], Summary: user("one")})
+	w.say(s, "d")
+	two := w.add(s, "two", &CompactionEntry{FirstKept: w.ids["c"], Summary: user("two"), Request: summaryRequest(t, summaryPrompt, Omit{}, user("one"), user("b"))})
+	if err := s.Verify(two); err != nil {
+		t.Error(err)
+	}
+}
+
+// TestSummaryRequestPresented: an item sent to the summariser in another
+// form is what a presentation says, and the hash is of the items as the
+// path holds them.
+func TestSummaryRequestPresented(t *testing.T) {
+	w := &traceWorld{t: t, names: map[string]string{}, ids: map[string]string{}, held: map[string]*Session{}}
+	s := w.session(Header{ID: "s"})
+	event := w.say(s, "event")
+	w.add(s, "form", NewPresentation("harness", []string{event}, openresponses.Items{openresponses.UserText("framed")}))
+	kept := w.say(s, "kept")
+	fold := w.add(s, "fold", &CompactionEntry{FirstKept: kept, Summary: openresponses.UserText("sum"), Request: summaryRequest(t, summaryPrompt, Omit{}, openresponses.UserText("event"))})
+	if err := s.Verify(fold); err != nil {
+		t.Error(err)
+	}
+	sent, err := s.PresentedFor(fold)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := texts(sent.Items); !reflect.DeepEqual(got, []string{"framed", summaryPrompt}) {
+		t.Errorf("sent %q", got)
+	}
+}
+
+// TestSummaryRequestMember: the member is taken by its form in a file of
+// any minor, keeps what the format does not define in it, is kept as
+// written in another form, and leaves the context hash alone.
+func TestSummaryRequestMember(t *testing.T) {
+	const entry = `"type":"compaction","first_kept":"%s","summary":{"type":"message","role":"user","content":[{"type":"input_text","text":"sum"}]},"config":{}`
+	first := `"type":"item","item":{"type":"message","role":"user","content":[{"type":"input_text","text":"a"}]}`
+	line := `{` + first + `,"parent":null,"ts":"2026-12-26T09:00:01Z"}`
+	kept, _, err := EntryHashes([]byte(line))
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys := map[string]string{}
+	for name, tt := range map[string]struct {
+		member string
+		typed  bool
+	}{
+		"none":            {"", false},
+		"typed":           {`,"request":{"config":{"model":"m"},"request_hash":"sha256:x"}`, true},
+		"an extra member": {`,"request":{"config":{"model":"m"},"acme:why":[1]}`, true},
+		"no config":       {`,"request":{"items":[]}`, false},
+		"a string":        {`,"request":"r"`, false},
+	} {
+		in, _ := hashedLines(t, "agentsession/0.27", first, strings.Replace(entry, "%s", kept, 1)+tt.member)
+		s, err := Read(strings.NewReader(in))
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		e, _ := s.Entry(s.Leaf())
+		if got := SummaryRequestOf(e) != nil; got != tt.typed {
+			t.Errorf("%s: typed %v, want %v", name, got, tt.typed)
+		}
+		back, err := MarshalEntry(e)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if id, _, err := EntryHashes(back); err != nil || id != s.Leaf() {
+			t.Errorf("%s: written back as another entry: %s", name, back)
+		}
+		if keys[name], err = s.ContextHash(s.Leaf()); err != nil {
+			t.Fatal(err)
+		}
+		if tt.typed && keys[name] != keys["none"] && keys["none"] != "" {
+			t.Errorf("%s: the member moves the context hash", name)
+		}
+	}
+	if keys["typed"] != keys["none"] || keys["an extra member"] != keys["none"] {
+		t.Errorf("context hashes %v", keys)
+	}
+	s := New(Header{})
+	for name, r := range map[string]*SummaryRequest{
+		"parts":  {Config: Settings{InstructionsParts: []InstructionPart{{ID: "a", Text: "b"}}}},
+		"a hole": {Items: openresponses.Items{nil}},
+	} {
+		if _, err := s.Append(&BranchSummaryEntry{Summary: openresponses.UserText("s"), Request: r}); err == nil {
+			t.Errorf("%s: appended", name)
+		}
+	}
+}
+
+// TestSummaryRequestInAFork: a branch summary of the prefix names a branch
+// the fork does not hold, which is told from a request that differs.
+func TestSummaryRequestInAFork(t *testing.T) {
+	origin := loadFixture(t, "summary-request")
+	f, err := Fork(origin, origin.Leaf(), Header{ID: "f"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range summaries(f) {
+		want := error(nil)
+		if e.EntryType() == TypeBranchSummary {
+			want = ErrNoEntry
+		}
+		if err := f.Verify(e.Base().ID); !errors.Is(err, want) || errors.Is(err, ErrHashMismatch) {
+			t.Errorf("%s: %v, want %v", e.EntryType(), err, want)
+		}
+	}
+}
+
+// TestSummaryRequestRedacted: a rewrite reaches the prompt and removes the
+// original's hash, a remap re-points the entries the omit names, and the
+// hash the redacted session rebuilds verifies there.
+func TestSummaryRequestRedacted(t *testing.T) {
+	s, fold := foldWith(t, func(ids map[string]string) *SummaryRequest {
+		return &SummaryRequest{
+			Config:      Settings{Model: "m", Omit: Omit{Items: []string{ids["reasoning"]}, Images: &OmitImages{Before: ids["answer"], Placeholder: "[image]"}}},
+			Items:       openresponses.Items{openresponses.UserText("keep the secret")},
+			RequestHash: HashPrefix + "original",
+		}
+	})
+	r := NewRewriter(func(in string) string { return strings.ReplaceAll(in, "secret", "[gone]") })
+	out := New(Header{ID: "r"})
+	ids := map[string]string{}
+	for _, e := range s.Entries() {
+		id := e.Base().ID
+		w, err := r.Rewrite(e)
+		if err != nil {
+			t.Fatal(err)
+		}
+		to := func(id string) (string, bool) { return ids[id], ids[id] != "" }
+		m, err := RemapRefs(w, Remap{Entry: func(_, id string) (string, bool) { return to(id) }, Bound: to})
+		if err != nil {
+			t.Fatal(err)
+		}
+		w = m.Entry
+		w.Base().ID = ""
+		if id == fold {
+			req := SummaryRequestOf(w)
+			if req.RequestHash != "" || req.Items[0].(*openresponses.Message).Text() != "keep the [gone]" {
+				t.Errorf("rewritten request %+v", req)
+			}
+			if req.Config.Omit.Items[0] != ids[id0(s, 2)] || req.Config.Omit.Images.Before != ids[id0(s, 3)] {
+				t.Errorf("omit %+v names no redacted entry", req.Config.Omit)
+			}
+			if req.RequestHash, err = out.SummaryHashFor("", w); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if ids[id], err = out.Append(w); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := out.Verify(ids[fold]); err != nil {
+		t.Error(err)
+	}
+}
+
+func id0(s *Session, i int) string { return s.Entries()[i].Base().ID }

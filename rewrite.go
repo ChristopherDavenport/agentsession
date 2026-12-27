@@ -307,7 +307,9 @@ func NewRewriter(f func(string) string) *Rewriter {
 // rewrite of one entry can see: the result still holds the original's,
 // or none, and a redactor sets it with [Session.SetRequestHash] just
 // before the commit. A redacted session hashes independently, so the
-// original's is never kept (RFC 0001, Redaction).
+// original's is never kept (RFC 0001, Redaction). The hash of a summary's
+// request ([SummaryRequest]) is removed here, and a redactor that wants
+// one sets it to what [Session.SummaryHashFor] computes.
 func RewriteStrings(e Entry, f func(string) string) (Entry, error) {
 	return NewRewriter(f).Rewrite(e)
 }
@@ -413,6 +415,11 @@ func (r *Rewriter) rewriteCore(e Entry) (Entry, error) {
 				obj[lists[1][len(lists[1])-1]] = instr
 			}
 		}
+	}
+	if req, ok := out["request"].(map[string]any); ok && SummaryRequestOf(e) != nil {
+		// The original's hash names a request the rewrite no longer
+		// rebuilds: the redactor gives it one of its own.
+		delete(req, "request_hash")
 	}
 	back, err := entryFromJSON(e, out)
 	if err != nil {

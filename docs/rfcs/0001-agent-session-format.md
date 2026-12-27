@@ -1,6 +1,6 @@
 # RFC 0001: Agent Session Format
 
-Status: draft 0.27
+Status: draft 0.28
 Author: Christopher Davenport
 Discussion: to be opened against this repository, then proposed to the
 Open Responses community as a companion specification.
@@ -1412,6 +1412,83 @@ Context carried across a branch switch.
 left. `summary` is an item that enters context. `trust` MAY be on a
 `branch_summary`, since 0.15, as on a `compaction`: the trust of the
 path `from` names, since the summary was made from that branch.
+
+### Request of a summary
+
+A summary is a model's output, and every request after it rests on it,
+so a reader has to be able to say what the model that wrote it was sent.
+`request` MAY be on a `compaction` and on a `branch_summary`, since
+0.28: the request of the model call whose answer `summary` is, the last
+one where the harness asked again.
+
+```json
+{"type":"compaction","id":"…","parent":"…","ts":"…",
+ "first_kept":"entry-id","summary":{…item…},"config":{…},
+ "request":{"config":{"model":"…","reasoning":{"effort":"none"},
+                      "omit":{"items":["reasoning-entry-id"],
+                              "images":{"keep":0,"placeholder":"[image not shown]"}},
+                      "extra":{"max_output_tokens":8192}},
+            "items":[{"type":"message","role":"user","content":[…]}],
+            "request_hash":"sha256:…"}}
+```
+
+The path holds the most of that request, the context the summary stands
+for, so the member holds the rest, in the words the format has:
+
+- `config`, required, is the settings the request was sent under, in the
+  shape of a compaction's checkpoint, and whole: nothing in force on the
+  path is inherited, so a request sent with no instructions and no tools
+  has none here. `instructions` is written as the one string;
+  `instructions_parts` and `instructions_omitted` are not.
+- `items` are the items the request held after the context, in order: as
+  a rule the prompt that asked for the summary, a person's instructions
+  among it.
+- `request_hash` is that of a `response`: the hash of the canonical
+  request, as Request hash says. A writer writes it only when the request
+  it sent is the one the steps below rebuild, and none otherwise.
+
+A reader rebuilds the request so:
+
+1. Take the path the summary was made from: for a `compaction` the path
+   to its `parent`, for a `branch_summary` the path to its `from`.
+2. Build the item list of that path by the context algorithm, an earlier
+   compaction on it included, with no `omit` applied.
+3. For a `compaction`, leave out the items of the entries from
+   `first_kept` on. An earlier compaction's `summary` and `pinned` items
+   stay, wherever on the path it was written.
+4. Apply `config`'s `omit` to what remains, as the `omit` in force at the
+   end of the path (Items left out of the context). The one the path has
+   in force does not apply.
+5. Append `items`. The request is `config` and that list, in the
+   canonical form of the context algorithm's step 5.
+
+What the model was not sent as the entry holds it MUST be recorded as
+what it was: an item left out, such as a reasoning item the summarising
+model cannot read, in `omit`'s `items`; an image or an output sent as a
+placeholder in its `images` or `outputs`. An item sent in another form is
+a `presentation`'s to say, in force on the path summarised, and no
+`request_hash` covers it, as there. A writer that can say a difference
+by none of these MUST NOT write a `request_hash`, and a reader MUST NOT
+give a request rebuilt without one as what the model was sent.
+
+So a reader tells three cases apart: the request rebuilds and matches
+its hash; it rebuilds and does not, which is a divergence as a
+response's is; and there is nothing to check it against, with no
+`request` or no `request_hash`. The third is no failure. It is every
+record of a writer before 0.28, and a fold whose summary no request made.
+
+A server-side compaction is a request too: `config` names the model it
+was asked of, when one was named, there are no `items`, and
+`request_hash` is of the input handed over. What the service put around
+that input, its prompt, and the model it chose when none was named, are
+never known to the caller and so never recorded, nor is what the
+encrypted item it returned says.
+
+`request` is a record member: it is part of no context and of no request
+after it, and RFC 0002's context hash leaves it out. A reader takes it by
+its form in a file of any minor, and keeps one in another form as a
+member it does not know. A `branch_summary` in a fork's prefix names a
+branch the fork does not hold, so its request is checked in the origin.
 
 ### `presentation`
 
@@ -2969,8 +3046,8 @@ A redactor:
   entries it wrote — `parents` into this file, `target`, `first_kept`,
   `from`, `queued_from`, `from_link`, `omit`'s `items`, `outputs`'
   `items`, a `groups` element's `items` and `images`' `before` in a
-  `config` and in a compaction's
-  checkpoint, and `instructions_omitted`'s `of` where it
+  `config`, in a compaction's
+  checkpoint and, since 0.28, in a summary's `request`, and `instructions_omitted`'s `of` where it
   is defined — and the header's `base`. A member of one of those names
   in a form or place this document does not define there is body text,
   not a reference;
@@ -3148,7 +3225,10 @@ A redactor:
   redacted from it. It SHOULD give one to a response made from entries
   that carried one, and MUST NOT give one to a response made from an
   entry whose `request_hash` did not verify in the original, so that a
-  redaction never certifies a request the original could not.
+  redaction never certifies a request the original could not. The
+  `request_hash` of a summary's `request`, since 0.28, is held to the
+  same rule, and that member's `config` and `items` to the rules of a
+  compaction's checkpoint and `pinned` items.
 
 Some strings tie entries together: a `call_id` pairs a call with its
 output, dispatch and links, and, since 0.23, with the `ref` of a
@@ -4006,7 +4086,11 @@ entry wrote, a fold the budget forced carrying neither `requested` nor
 hashed and verifying, a successor whose first config carries the parts
 in force at its predecessor's leaf, an `untrusted` memory part and a
 `private` instruction file, each with its `trust`, so its path's trust
-holds both from its first entry, and
+holds both from its first entry, two folds and a branch summary that
+record the request of their summary, each rebuilding to its hash, with a
+reasoning item left out, an image sent as a placeholder and an earlier
+summary and its pins among the input, a fold with no `request` beside
+them, and
 negative cases, each a file broken in one way, for a drained item
 that drops its queued entry's `trust`, a broken parent link,
 a truncated last line, an unknown type, a file with a `base` holding a
@@ -4023,6 +4107,8 @@ a `target`
 naming another call, a repeated `call_id`, an empty `call_id`, a `run`
 start whose `source` is not the shape of its segment, a response whose
 recorded hash is the request an `omit` in force leaves an item out of,
+a summary's `request` whose `items` are not the ones its hash was taken
+over,
 an `outputs` that lists an entry the default group in force holds in a
 group of its own, which a reader takes as changing nothing and the
 response after it is hashed so, an `instructions_part` on an output,
@@ -4052,6 +4138,20 @@ This RFC takes pi's tree and lifecycle model, Codex's choice of the wire
 item as payload, ATIF's discipline about copied context and
 versioning, and adds the entries that none of them record: runs,
 dispatches and decisions, environment, outcome and cross-session links.
+
+## Changes since 0.27
+
+A record member of a `compaction` and a `branch_summary`. A 0.27 file is
+a 0.28 file that holds none, no hash changes, and the context algorithm
+is unchanged. A writer of 0.28 raises every file it appends to, as
+Versioning says, so every reader of 0.27 refuses those files until it is
+upgraded.
+
+- `request` is the request that wrote the summary: its settings, among
+  them what was left out or replaced, the items added after the context,
+  and its `request_hash` (Request of a summary). Until 0.28 a summary was
+  the one model output on a path whose request nothing could rebuild,
+  though every request after it rests on it.
 
 ## Changes since 0.26
 
