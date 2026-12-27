@@ -32,6 +32,14 @@ versions may break the API.
   call counted before still is, a child with nothing named is unchanged, and a call's own child is
   counted as before. The cost of a path with such an entry named now
   grows as the child works on. No file changes.
+- **Changed: the ATIF export embeds a host-started child at the path
+  that holds the most of the entries its cost counts (RFC 0001,
+  Projections/ATIF, since 0.27).** It embedded the path to the first
+  entry a `parents` names, so the document showed less than the cost
+  counted. The entries on other branches are listed in the reference's
+  `extra` as `child_leaves_left_out`, and the notes say so. The
+  reference's `child_leaf` is then most often the resume leaf, with
+  `child_leaf_named` false unless a `parents` names it.
 
 ## v0.0.48 - 2026-12-18
 

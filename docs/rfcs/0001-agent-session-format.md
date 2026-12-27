@@ -3459,7 +3459,12 @@ holding `entry_id`, `spawn_id`, `session` and, for a child the document
 embeds or references, `subagent_trajectory_ref`, in the `extra` of the
 next step, or of the top-level `extra` when no step follows, as a
 `custom` entry does, and the root's `total_cost_usd` counts it as
-delegated work, as `link` says. `run`,
+delegated work, as `link` says. The document embeds it at one path: of
+the entries that rule counts it to, each one named and the resume leaf,
+the path that holds the most, the resume leaf's when others hold as
+many. The reference names each of them that is not on that path in a
+list, `child_leaves_left_out`, in its `extra`, and the root `notes` say
+that one was left out. `run`,
 `dispatch`, `result`, `decision` and `queued` entries have no step of their own.
 A run's `source`, its start `ref` as `trigger`, its end `reason` and
 its end `ref` as `cause` travel under `run` in the `extra` of the first
@@ -4074,6 +4079,10 @@ its context is built or any entry hash, so the format stays 0.27.
   before, and the same ones where no entry of the child is named. The
   count of a child with an entry named now grows as the child works on,
   as that of one with none did. A call's own child is counted as before.
+- The ATIF projection embeds such a child at the path that holds the
+  most of those entries, and names the ones it leaves out (Projections,
+  ATIF). It embedded the path to the first entry named, so a document
+  showed less of the child than its cost counted.
 
 ## Changes since 0.25
 

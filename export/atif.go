@@ -275,9 +275,12 @@ type builder struct {
 	// spawns are the subsession links with a spawn_id on the path, for
 	// children the host started (RFC 0001, link, since 0.19), each with
 	// the record it travels as under subsessions, which finish gives its
-	// reference, and the child's leaf the first entry after it naming
-	// the child in parents names, empty while none has.
+	// reference, and the entries of the child that the parents after it
+	// name.
 	spawns []*spawnRec
+	// split is how many of spawns are embedded without an entry that is
+	// counted, on another branch of the child, which the notes name.
+	split int
 	// pendingSubs are the spawn records for the next step's
 	// extra.agentsession.subsessions.
 	pendingSubs []any
@@ -502,23 +505,18 @@ func (b *builder) setAgentDefaults() {
 
 // spawnRec is a subsession link with a spawn_id and its record.
 type spawnRec struct {
-	link *agentsession.LinkEntry
-	rec  map[string]any
-	leaf string
+	link  *agentsession.LinkEntry
+	rec   map[string]any
+	named []string
 }
 
 func (b *builder) entry(e agentsession.Entry) error {
-	// A host-started child's leaf is named by the first entry after its
-	// link whose parents names an entry of the child, as the call's
-	// output names a subagent's.
+	// A host-started child is counted to every entry of it that a
+	// parents after its link names (RFC 0001, link, since 0.27).
 	for _, sp := range b.spawns {
-		if sp.leaf != "" {
-			continue
-		}
 		for _, r := range e.Base().Parents {
-			if r.Session == sp.link.Session {
-				sp.leaf = r.Entry
-				break
+			if r.Session == sp.link.Session && !slices.Contains(sp.named, r.Entry) {
+				sp.named = append(sp.named, r.Entry)
 			}
 		}
 	}
@@ -1504,6 +1502,9 @@ func (b *builder) finish() {
 	if hidden > 0 {
 		notes = append(notes, fmt.Sprintf("The steps are the context after compaction and leave out %d model call(s) that were folded away; final_metrics totals the whole path.", hidden))
 	}
+	if b.split > 0 {
+		notes = append(notes, fmt.Sprintf("%d session(s) the host started were counted on more than one branch, or at an entry they do not hold, and are embedded at the branch with the most of the entries counted; child_leaves_left_out in the reference names the others.", b.split))
+	}
 	notes = append(notes, costNotes...)
 	if len(notes) > 0 {
 		note := strings.Join(notes, " ")
@@ -1752,8 +1753,53 @@ func (b *builder) subsessions() {
 		b.rootExtra()["links"] = others
 	}
 	for _, sp := range b.spawns {
-		sp.rec["subagent_trajectory_ref"] = b.subagentRef(sp.link, sp.leaf)
+		leaf, left := b.spawnLeaf(sp)
+		ref := b.subagentRef(sp.link, leaf)
+		if len(left) > 0 {
+			ref.Extra["child_leaves_left_out"] = left
+			b.split++
+		}
+		sp.rec["subagent_trajectory_ref"] = ref
 	}
+}
+
+// spawnLeaf chooses the path of a host-started child to embed. The cost
+// counts the child to every entry named and to its resume leaf, and the
+// record has one reference, to one path: the one that holds the most of
+// them, the resume leaf's when others hold as many. It returns the path's
+// last entry, "" for a resume leaf nothing names, and the entries that the
+// path leaves out. Of a child that cannot be read it is the last named.
+func (b *builder) spawnLeaf(sp *spawnRec) (leaf string, left []string) {
+	var sub *agentsession.Session
+	if b.opts.Subsessions != nil {
+		sub, _ = b.opts.Subsessions(sp.link.Session)
+	}
+	if sub == nil {
+		if n := len(sp.named); n > 0 {
+			leaf = sp.named[n-1]
+		}
+		return leaf, nil
+	}
+	resume := sub.Leaf()
+	ends := slices.DeleteFunc(slices.Clone(sp.named), func(id string) bool { return id == resume })
+	if resume != "" {
+		ends = append(ends, resume)
+	}
+	most := -1
+	for _, end := range ends {
+		on := map[string]bool{}
+		for _, e := range sub.Path(end) {
+			on[e.Base().ID] = true
+		}
+		out := slices.DeleteFunc(slices.Clone(ends), func(id string) bool { return on[id] })
+		if held := len(ends) - len(out); held >= most {
+			most, leaf, left = held, end, out
+		}
+	}
+	if leaf == resume && !slices.Contains(sp.named, resume) {
+		leaf = ""
+	}
+	return leaf, left
 }
 
 // subagentRef is the reference to the child a subsession link names,
@@ -1762,8 +1808,8 @@ func (b *builder) subsessions() {
 func (b *builder) subagentRef(l *agentsession.LinkEntry, leaf string) atif.SubagentTrajectoryRef {
 	ref := atif.SubagentTrajectoryRef{SessionID: l.Session, Extra: map[string]any{"entry_id": l.ID}}
 	// The link names the session; the output entry, or for a child the
-	// host started the first entry after the link that converges it,
-	// names the point in it the work was taken from. With the second,
+	// host started an entry after the link that converges it, names the
+	// point in it the work was taken from. With the second,
 	// the document says which of a branched child's leaves was used;
 	// without it, the projection takes the leaf a reader resuming the
 	// child takes, as RFC 0001's link rule counts its cost, and says it
