@@ -1075,7 +1075,7 @@ var ErrRecordMissing = errors.New("agentsession: promised record entry missing")
 // the segment, no dispatch or decision follows a reject or an answer
 // on the same call, no answer, reject or dispatch follows an output and
 // no reject a dispatch but a withdrawal, every item's from_link names a
-// peer link before it, every callee trigger names a function call before
+// callee's link before it, every callee trigger names a function call before
 // its input (since 0.23), no copied_from names this session, no dispatch or
 // decision names a copied call and every output of one is marked copied,
 // every item that drains a queued input carries what the queued entry
@@ -1363,9 +1363,9 @@ var ErrSpawnLink = errors.New("agentsession: a subsession link carries one of ca
 var ErrSpawnIDRepeated = errors.New("agentsession: spawn ID repeated")
 
 // ErrBadFromLink is returned by [Session.VerifyRecords] for an item
-// whose from_link names no peer link before it on its path, a cancel
-// notice included, since a cancel notice names no callee.
-var ErrBadFromLink = errors.New("agentsession: from_link names no peer link before the item")
+// whose from_link names no subsession or peer link before it on its path, a
+// cancel notice included, since a cancel notice names no callee.
+var ErrBadFromLink = errors.New("agentsession: from_link names no callee's link before the item")
 
 // ErrBadCalleeRef is returned by [Session.VerifyRecords] for an input
 // whose trigger has the kind [TriggerCallee] and a ref that names no
@@ -1433,17 +1433,19 @@ func verifyCopied(self string, path []Entry) error {
 }
 
 // verifyFromLinks checks every item's from_link on a path against the
-// peer links before it.
+// callees' links before it: a peer's alone before 0.28, whose wider rule
+// holds in a file of any minor, since a store raises a file that is being
+// written and its older entries are not told from its later ones.
 func verifyFromLinks(path []Entry) error {
-	peers := map[string]bool{}
+	callees := map[string]bool{}
 	for _, e := range path {
 		switch v := e.(type) {
 		case *LinkEntry:
-			if v.Rel == RelPeer && v.Cancel == "" {
-				peers[v.ID] = true
+			if v.callee() && v.Cancel == "" {
+				callees[v.ID] = true
 			}
 		case *ItemEntry:
-			if v.FromLink != "" && !peers[v.FromLink] {
+			if v.FromLink != "" && !callees[v.FromLink] {
 				return fmt.Errorf("%w: item %s names %s", ErrBadFromLink, v.ID, v.FromLink)
 			}
 		}

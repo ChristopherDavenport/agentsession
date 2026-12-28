@@ -159,6 +159,18 @@ func TestRun(t *testing.T) {
 		},
 		{name: "verify a 0.9 file an early writer may have written", args: []string{"verify", repeated}, code: 1, stdout: []string{"call ID repeated", "note: draft 0.9 gained these rules"}},
 		{name: "verify truncated", args: []string{"verify", filepath.Join(fixtures, "truncated.jsonl")}, code: 1, stdout: []string{"truncated: line 10"}},
+		{
+			name: "verify summaries", args: []string{"verify", filepath.Join(fixtures, "summary-request.jsonl")},
+			stdout: []string{"  compaction  ok\n", "  compaction  no request recorded, so it cannot be checked\n", "6 verified, 0 without hash, 0 failed"},
+		},
+		{
+			name: "verify a summary's changed prompt", args: []string{"verify", filepath.Join(fixtures, "bad-summary-request.jsonl")}, code: 1,
+			stdout: []string{"  compaction  MISMATCH recorded sha256:", "4 verified, 0 without hash, 2 failed"},
+		},
+		{
+			name: "trace through a summary", args: []string{"trace", filepath.Join(fixtures, "summary-request.jsonl"), "-requests"},
+			stdout: []string{" compaction -> ", "requests: 6 verified, 1 without hash, 0 failed", "(walked elsewhere)"},
+		},
 		{name: "verify runs", args: []string{"verify", filepath.Join(fixtures, "runs.jsonl")}, stdout: []string{"2 verified, 0 without hash, 0 failed"}, absent: []string{"records to"}},
 		{name: "verify bad records", args: []string{"verify", filepath.Join(fixtures, "bad-records.jsonl")}, code: 1, stdout: []string{"records to " + sid("bad-records", "i0000003") + "  ERROR", "call call_1 has an output and no dispatch"}},
 		{

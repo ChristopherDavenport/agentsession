@@ -96,9 +96,11 @@ type Delegated struct {
 	// carrying the call's output names in its parents, or, when none
 	// does, the leaf a reader resuming the child takes, and then Named is
 	// false, which a reader reporting cost says. For a child the host
-	// started, which no output answers, the entry naming it is the first
-	// after the link on the path whose parents names an entry of the
-	// child (RFC 0001, link, since 0.19).
+	// started, which no output answers and which may answer many times,
+	// they are every entry of the child a parents after the link on the
+	// path names, in path order, and then the leaf a reader resuming it
+	// takes, with Named false unless a parents names it too (RFC 0001,
+	// link, since 0.27): that leaf is a guess only when it is alone.
 	Leaves []DelegatedLeaf
 	// Calls are the model calls on the union of the child's paths to its
 	// Leaves, each entry once, each priced at the model that served it in
@@ -133,8 +135,9 @@ type Unread struct {
 // not find, or that holds no entry by the leaf the parent named.
 var ErrChildNotFound = errors.New("agentsession: delegated session not found")
 
-// ErrChildElsewhere is the error of an [Unread] callee in another system
-// whose session the reader does not hold.
+// ErrChildElsewhere is the error of an [Unread] callee in another system:
+// its session is what that system says it is, and no session held here,
+// whatever its ID.
 var ErrChildElsewhere = errors.New("agentsession: delegated session held in another system")
 
 // DelegatedWork returns the sessions a root-first path delegated work
@@ -143,17 +146,19 @@ var ErrChildElsewhere = errors.New("agentsession: delegated session held in anot
 // link on the path names, cancel notices excepted, counted once however
 // many links name it, over the union of its paths to the leaf each link
 // counts, each entry once: the leaf the call's output names in parents,
-// or, for a child the host started (a link carrying a spawn_id, or, from
-// before 0.19, neither member), the leaf the first entry after the link
-// on the path names in parents, or else the child's resume leaf. Its own children are counted by the
-// same rule. Since 0.24 an entry is counted once in all: a child's
+// or else the child's resume leaf. A child the host started (a link
+// carrying a spawn_id, or, from before 0.19, neither member) is counted
+// to every entry of it that an entry after the link on the path names in
+// parents, and to its resume leaf, so that no less is reported than was
+// spent: what it does later is counted for an older path that holds the
+// link, and for a fork whose prefix does. Its own children are counted by the same rule. Since 0.24 an entry is counted once in all: a child's
 // calls leave out an entry the path holds, or a session returned before
 // it, so the prefix a child with a base opens with is counted where it
 // was written, on the path, and not again in each child forked from it. A child resolve cannot read, or that holds no entry by the leaf
 // named, is reported in unread and left out ([ErrChildNotFound]). A
-// subsession link carrying a url names a callee in another system: it is
-// counted when resolve holds its session, and otherwise reported in
-// unread as one held elsewhere ([ErrChildElsewhere]). Peer callees,
+// subsession link carrying a url names a callee in another system: its
+// session is never resolved, and it is reported in unread as one held
+// elsewhere ([ErrChildElsewhere]). Peer callees,
 // judges and forks are no delegated work and are not counted.
 // resolve returns nil and no error for a session it does not hold.
 func DelegatedWork(path []Entry, resolve func(id string) (*Session, error)) (children []Delegated, unread []Unread) {
@@ -166,8 +171,9 @@ func DelegatedWork(path []Entry, resolve func(id string) (*Session, error)) (chi
 	nodes := map[string]*node{}
 	var order []string
 	failed := map[string]bool{}
-	// missing are the leaves reported held by no entry, so a child read
-	// again over the union of its paths reports one once.
+	// missing are the leaves reported held by no entry, and the callees
+	// reported held elsewhere, by url, so a child read again over the
+	// union of its paths reports one once.
 	missing := map[[2]string]bool{}
 	// scan registers the subsession links on paths, the paths of the
 	// session from: each child it names, and the leaf each link counts.
@@ -187,18 +193,24 @@ func DelegatedWork(path []Entry, resolve func(id string) (*Session, error)) (chi
 				if !ok || l.Rel != RelSubsession || l.Cancel != "" || l.Session == "" || read[l.ID] || failed[l.Session] {
 					continue
 				}
-				read[l.ID] = true
+				// A call's output is found on any of the paths; what a
+				// host-started child's entries are named by differs with
+				// each path its link is on.
+				read[l.ID] = l.CallID != ""
+				if l.URL != "" {
+					// A callee in another system: the session is that
+					// system's word, and never one looked up here.
+					if key := [2]string{l.URL, l.Session}; !missing[key] {
+						missing[key] = true
+						unread = append(unread, Unread{Link: l, Session: l.Session, Err: fmt.Errorf("%w: %s at %s", ErrChildElsewhere, l.Session, l.URL)})
+					}
+					continue
+				}
 				n := nodes[l.Session]
 				if n == nil {
 					child, err := resolve(l.Session)
 					if child == nil || err != nil {
-						switch {
-						case l.URL != "" && err == nil:
-							// A callee in another system whose session the
-							// reader does not hold: delegated work it
-							// cannot count.
-							err = fmt.Errorf("%w: %s at %s", ErrChildElsewhere, l.Session, l.URL)
-						case err == nil:
+						if err == nil {
 							err = fmt.Errorf("%w: %s", ErrChildNotFound, l.Session)
 						}
 						failed[l.Session] = true
@@ -209,41 +221,43 @@ func DelegatedWork(path []Entry, resolve func(id string) (*Session, error)) (chi
 					nodes[l.Session] = n
 					order = append(order, l.Session)
 				}
-				leaf := DelegatedLeaf{Entry: n.session.Leaf()}
-				// The entry naming the child's leaf: the call's output,
-				// or, for a child the host started, which no output
-				// answers, the first entry after the link whose
-				// parents names an entry of the child (since 0.19).
-				var taken []EntryRef
-				if l.CallID != "" {
-					if out := outputs[l.CallID]; out != nil {
-						taken = out.Parents
-					}
-				} else {
-					for _, later := range p[i+1:] {
-						if slices.ContainsFunc(later.Base().Parents, func(r EntryRef) bool { return r.Session == l.Session }) {
-							taken = later.Base().Parents
-							break
+				// The entries of the child named: the first by the call's
+				// output, or, for a child the host started, which no
+				// output answers, every one by an entry after the link.
+				var leaves []DelegatedLeaf
+				named := func(refs []EntryRef) {
+					for _, r := range refs {
+						if r.Session == l.Session {
+							leaves = append(leaves, DelegatedLeaf{Entry: r.Entry, Named: true})
 						}
 					}
 				}
-				for _, r := range taken {
-					if r.Session == l.Session {
-						leaf = DelegatedLeaf{Entry: r.Entry, Named: true}
-						break
+				if l.CallID != "" {
+					if out := outputs[l.CallID]; out != nil {
+						named(out.Parents)
+						leaves = leaves[:min(len(leaves), 1)]
+					}
+				} else {
+					for _, later := range p[i+1:] {
+						named(later.Base().Parents)
 					}
 				}
-				at := slices.IndexFunc(n.d.Leaves, func(x DelegatedLeaf) bool { return x.Entry == leaf.Entry })
-				switch {
-				case at >= 0:
-					n.d.Leaves[at].Named = n.d.Leaves[at].Named || leaf.Named
-				case n.session.Path(leaf.Entry) == nil:
-					if key := [2]string{l.Session, leaf.Entry}; !missing[key] {
-						missing[key] = true
-						unread = append(unread, Unread{Link: l, Session: l.Session, Err: fmt.Errorf("%w: %s holds no entry %s", ErrChildNotFound, l.Session, leaf.Entry)})
+				if resume := n.session.Leaf(); len(leaves) == 0 || l.CallID == "" && resume != "" {
+					leaves = append(leaves, DelegatedLeaf{Entry: resume})
+				}
+				for _, leaf := range leaves {
+					at := slices.IndexFunc(n.d.Leaves, func(x DelegatedLeaf) bool { return x.Entry == leaf.Entry })
+					switch {
+					case at >= 0:
+						n.d.Leaves[at].Named = n.d.Leaves[at].Named || leaf.Named
+					case n.session.Path(leaf.Entry) == nil:
+						if key := [2]string{l.Session, leaf.Entry}; !missing[key] {
+							missing[key] = true
+							unread = append(unread, Unread{Link: l, Session: l.Session, Err: fmt.Errorf("%w: %s holds no entry %s", ErrChildNotFound, l.Session, leaf.Entry)})
+						}
+					default:
+						n.d.Leaves = append(n.d.Leaves, leaf)
 					}
-				default:
-					n.d.Leaves = append(n.d.Leaves, leaf)
 				}
 			}
 		}

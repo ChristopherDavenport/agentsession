@@ -346,7 +346,7 @@ const (
 	WordsPerson
 	// WordsComposed is an input message whose trigger has another kind,
 	// or that names the instruction layers it was composed from or the
-	// peer link it was forwarded from: it is not the person's words,
+	// link of the callee it came from: it is not the person's words,
 	// and a reader does not present it as theirs.
 	WordsComposed
 )
@@ -356,7 +356,7 @@ const (
 // or a queued entry's trigger, as written in a file of any minor.
 //
 // A user message that names its instruction layers (instructions_part)
-// or the peer link it came from (from_link) is [WordsComposed], whatever
+// or the callee's link it came from (from_link) is [WordsComposed], whatever
 // its trigger, since a writer before the rule may have written human
 // beside either and a store keeps such an entry as recorded; otherwise
 // one whose trigger has the kind [TriggerHuman] is [WordsPerson]; one whose

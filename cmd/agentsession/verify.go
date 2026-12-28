@@ -159,8 +159,18 @@ const (
 // which did not forbid what failed; see noteFor.
 const earlierNote = "note: this file declares a minor before 0.9, which did not forbid what failed; it is checked here by 0.9's rules"
 
-// checkSession checks each response's request hash and the records to
-// each leaf, printing each line under prefix: every response's result
+// makesRequest reports whether e is of a model call whose request the
+// record may hold: a response, or a compaction's summary.
+func makesRequest(e agentsession.Entry) bool {
+	switch e.(type) {
+	case *agentsession.ResponseEntry, *agentsession.CompactionEntry:
+		return true
+	}
+	return false
+}
+
+// checkSession checks each response's and each compaction's request hash
+// and the records to each leaf, printing each line under prefix: every response's result
 // when all is set, else only the failures. declared is the format the
 // session's header declared where it is stored, which the notes turn
 // on; for a file it is the session's DeclaredFormat, and for a session
@@ -182,12 +192,27 @@ func checkSession(s *agentsession.Session, declared, prefix string, stdout io.Wr
 	var checked, unhashed, differ, failed int
 	legacy := legacyRedacted(s, declared)
 	for _, e := range s.Entries() {
-		r, ok := e.(*agentsession.ResponseEntry)
-		if !ok {
+		if !makesRequest(e) {
 			continue
 		}
-		id := prefix + shortID(r.ID)
-		err := s.Verify(r.ID)
+		id := prefix + shortID(e.Base().ID)
+		hash := ""
+		switch v := e.(type) {
+		case *agentsession.ResponseEntry:
+			hash = v.RequestHash
+		case *agentsession.CompactionEntry:
+			id += "  " + v.EntryType()
+			if v.Request == nil {
+				// Every record before 0.28: no failure, and no request
+				// to count.
+				if all {
+					fmt.Fprintf(stdout, "%s  no request recorded, so it cannot be checked\n", id)
+				}
+				continue
+			}
+			hash = v.Request.RequestHash
+		}
+		err := s.Verify(e.Base().ID)
 		switch {
 		case legacy && (errors.Is(err, agentsession.ErrHashMismatch) || errors.Is(err, agentsession.ErrOmitDivergence)):
 			// A redacted file before 0.13 may hold the original's
@@ -196,7 +221,7 @@ func checkSession(s *agentsession.Session, declared, prefix string, stdout io.Wr
 			// file as it stands.
 			differ++
 			if all {
-				fmt.Fprintf(stdout, "%s  differs from recorded %s, as a request_hash in a redacted file before 0.13 may\n", id, r.RequestHash)
+				fmt.Fprintf(stdout, "%s  differs from recorded %s, as a request_hash in a redacted file before 0.13 may\n", id, hash)
 			}
 		case errors.Is(err, agentsession.ErrNoHash):
 			unhashed++
@@ -210,10 +235,10 @@ func checkSession(s *agentsession.Session, declared, prefix string, stdout io.Wr
 			}
 		case errors.Is(err, agentsession.ErrOmitDivergence):
 			failed++
-			fmt.Fprintf(stdout, "%s  MISMATCH recorded %s, the request with the items the omit setting leaves out\n", id, r.RequestHash)
+			fmt.Fprintf(stdout, "%s  MISMATCH recorded %s, the request with the items the omit setting leaves out\n", id, hash)
 		case errors.Is(err, agentsession.ErrHashMismatch):
 			failed++
-			fmt.Fprintf(stdout, "%s  MISMATCH recorded %s\n", id, r.RequestHash)
+			fmt.Fprintf(stdout, "%s  MISMATCH recorded %s\n", id, hash)
 		default:
 			failed++
 			fmt.Fprintf(stdout, "%s  ERROR %v\n", id, err)

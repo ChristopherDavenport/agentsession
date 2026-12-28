@@ -321,13 +321,15 @@ type ItemEntry struct {
 	// on any other item, or one that is not true, is kept as written in
 	// Unknown and Failed is false.
 	Failed bool `json:"-" member:"failed"`
-	// FromLink names, in format 0.14, a peer link entry before this item
-	// on its path, by ID: the item carries that callee's later report,
-	// such as the result a peer whose work outlived its call delivers
-	// some turns after the call's acknowledgement. It is provenance: it
-	// does not make the call answered, and it reaches no request.
-	// [Session.VerifyRecords] reports one that names no peer link before
-	// the item. A from_link member that is not a non-empty string is
+	// FromLink names, by ID, a callee's link before this item on its path,
+	// a peer's in format 0.14 and since 0.28 a subsession's too: the item
+	// carries that callee's report outside its call's output, such as the
+	// result a peer whose work outlived its call delivers some turns after
+	// the call's acknowledgement, an event of work still going on, or the
+	// output of a later call that reads or cancels that work. It is
+	// provenance: it does not make the call answered, and it reaches no
+	// request. [Session.VerifyRecords] reports one that names no such link
+	// before the item. A from_link member that is not a non-empty string is
 	// kept as written in Unknown and FromLink is empty.
 	FromLink string `json:"-" member:"from_link"`
 	// CopiedFrom says, in format 0.15, that the item was not produced in
@@ -1430,6 +1432,10 @@ type CompactionEntry struct {
 	// Requested and Instructions are record members: neither is part of
 	// the context or of any request.
 	Instructions string `json:"-" member:"instructions"`
+	// Request is, in format 0.28, the request of the model call that wrote
+	// Summary, nil when the record holds none. It is a record member. A
+	// request member in another form is kept as written in Unknown.
+	Request *SummaryRequest `json:"-" member:"request"`
 }
 
 // EntryType returns "compaction".
@@ -2957,7 +2963,7 @@ func (e *CompactionEntry) MarshalJSON() ([]byte, error) {
 		return nil, errors.New("agentsession: compaction entry has no summary")
 	}
 	type plain CompactionEntry
-	if e.Trust == nil && !e.Requested && e.Instructions == "" {
+	if e.Trust == nil && !e.Requested && e.Instructions == "" && e.Request == nil {
 		return marshalEntry(TypeCompaction, &e.EntryBase, (*plain)(e))
 	}
 	if e.Instructions != "" && !e.Requested {
@@ -2966,17 +2972,18 @@ func (e *CompactionEntry) MarshalJSON() ([]byte, error) {
 	for _, m := range []struct {
 		key string
 		set bool
-	}{{"trust", e.Trust != nil}, {"requested", e.Requested}, {"instructions", e.Instructions != ""}} {
+	}{{"trust", e.Trust != nil}, {"requested", e.Requested}, {"instructions", e.Instructions != ""}, {"request", e.Request != nil}} {
 		if _, dup := e.Unknown[m.key]; dup && m.set {
 			return nil, fmt.Errorf("agentsession: compaction entry has %s both typed and unknown", m.key)
 		}
 	}
 	return marshalEntry(TypeCompaction, &e.EntryBase, struct {
 		*plain
-		Trust        *Trust `json:"trust,omitempty"`
-		Requested    bool   `json:"requested,omitempty"`
-		Instructions string `json:"instructions,omitempty"`
-	}{(*plain)(e), e.Trust, e.Requested, e.Instructions})
+		Trust        *Trust          `json:"trust,omitempty"`
+		Requested    bool            `json:"requested,omitempty"`
+		Instructions string          `json:"instructions,omitempty"`
+		Request      *SummaryRequest `json:"request,omitempty"`
+	}{(*plain)(e), e.Trust, e.Requested, e.Instructions, e.Request})
 }
 
 // UnmarshalJSON decodes the entry.
@@ -3031,6 +3038,8 @@ func (e *CompactionEntry) decodeMembers(data []byte, all map[string]json.RawMess
 	if e.Requested {
 		promote(&e.EntryBase, "instructions", &e.Instructions)
 	}
+	e.Request = nil
+	promote(&e.EntryBase, "request", &e.Request)
 	return nil
 }
 

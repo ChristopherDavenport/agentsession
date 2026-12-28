@@ -5,6 +5,77 @@ All user-visible changes to this library. The format follows
 uses [Semantic Versioning](https://semver.org/); before v1.0.0 minor
 versions may break the API.
 
+## Unreleased
+
+- **Breaking (format): Format 0.28 (RFC 0001, draft 0.28).** `Format`
+  and `FormatMinor` name 0.28, so a writer raises every file it appends
+  to and a reader of 0.27 refuses it; a 0.5 to 0.27 file reads as it
+  stands and no entry hash moves. The generated fixtures, the otel
+  copies and the export goldens carry the new header.
+- **Added: the request of a summary (RFC 0001, Request of a summary,
+  since 0.28).** `CompactionEntry.Request`, a `SummaryRequest`, holds
+  what the path does not of the request that wrote the summary:
+  `Config`, its settings, whose `Omit` says what was left out or sent as
+  a placeholder, `Items`, the prompt added, and `RequestHash`.
+  `RequestContext`, `PresentedFor` and `Verify` take a compaction's ID,
+  and `Verify` tells a request that matches, one that does not
+  (`ErrHashMismatch`) and one there is nothing to check of (`ErrNoHash`)
+  apart. `SummaryHashFor` computes the hash for a writer to compare with
+  the request it sent, and for a redactor: a `Rewriter` removes the
+  original's. `Trace` has a step for each compaction (`TraceCompaction`),
+  and `agentsession verify` and `trace -requests` check a compaction's
+  request beside the responses'.
+- **Changed: an item's `from_link` may name a `subsession` link (RFC
+  0001, item, since 0.28).** It named a `peer` alone; now it names any
+  callee's link before it on its path, never a cancel notice, so a writer
+  ties what an agent says while it works, and what a later call reads of
+  that work, to the link of that agent.
+  `VerifyRecords` applies the wider rule to a file of any minor, and
+  `ErrBadFromLink` says "callee's link". A reader of 0.27 reports such an
+  item, and refuses a 0.28 file by its header in any case.
+- **Added: `Trace`, the walk back from an entry.** `Trace(s, entry,
+  resolve, words)` lists every other session and point that fed an
+  entry (`TraceStep`), depth first, along `parents`, `subsession`, `peer`
+  and `judged_by` links, `copied_from`, a branch summary's `from` and the
+  header's `base` and `parent_session`, with the edge that led there.
+  Where the trail stops the step's `Err` says why: `ErrChildElsewhere`,
+  `ErrNoSession`, `ErrNoPoint`, `ErrNoEntry`, `ErrNotTaken`,
+  `ErrNoCallee`, `ErrNoCaller` or `ErrClaimed`. A link carrying a `url`
+  is never resolved to a session held here, but where the host started the
+  callee and serves it itself, which that session's own input says. An
+  output that holds none of the callee's words, as the line that its work has
+  begun, is a step to the session with no point and no `Err`. `TraceWords` names what
+  the format leaves to the writer: the namespaces of the `custom` entries
+  that hold points a callee claimed, in the `origins` of their data
+  (`Claims`), and the trigger kinds that say another agent sent an input
+  (`Callers`).
+- **Added: `agentsession trace <session> [entry]`** prints it, and with
+  `-requests` checks the requests on the way against their hashes.
+- **Changed: a child the host started is counted past its first answer (RFC
+  0001, link, Cost across sessions, since 0.27).** `DelegatedWork`
+  counts it over the union of its paths to every entry a `parents` after
+  its link names and to its resume leaf, where it counted the path to the
+  first entry named alone. `Delegated.Leaves` holds each of them, the
+  resume leaf with `Named` false unless a `parents` names it, so a reader
+  that says a leaf was taken for want of one named says it of such a
+  child only when that leaf is alone, as the ATIF export does. Every
+  call counted before still is, a child with nothing named is unchanged, and a call's own child is
+  counted as before. The cost of a path with such an entry named now
+  grows as the child works on. No file changes.
+- **Changed: the ATIF export embeds a host-started child at the path
+  that holds the most of the entries its cost counts (RFC 0001,
+  Projections/ATIF, since 0.27).** It embedded the path to the first
+  entry a `parents` names, so the document showed less than the cost
+  counted. The entries on other branches are listed in the reference's
+  `extra` as `child_leaves_left_out`, and the notes say so. The
+  reference's `child_leaf` is then most often the resume leaf, with
+  `child_leaf_named` false unless a `parents` names it.
+- **Changed: a link with a `url` is never resolved to a session held
+  here.** The `session` beside a `url` is another system's word.
+  `DelegatedWork` looked it up and counted a session of that ID; it now
+  always reports the callee as `ErrChildElsewhere`. The ATIF export
+  embedded one for a spawn link with a `url`, and no longer does.
+
 ## v0.0.48 - 2026-12-18
 
 - **Breaking (format): Format 0.27 (RFC 0001, draft 0.27).** `Format`

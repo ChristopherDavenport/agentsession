@@ -13,7 +13,8 @@ const (
 	// NotInputCopied is an item carrying copied_from, which another
 	// session's conversation holds.
 	NotInputCopied = "copied"
-	// NotInputPeerReport is an item carrying from_link, a peer's report.
+	// NotInputPeerReport is an item carrying from_link, a peer's report
+	// or, since 0.28, any callee's.
 	NotInputPeerReport = "from_link"
 	// NotInputComposed is an item carrying instructions_part, which the
 	// harness composed from one instruction layer or several.

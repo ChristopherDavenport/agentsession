@@ -13,7 +13,7 @@ import (
 )
 
 // Format is the session format version this package writes.
-const Format = "agentsession/0.27"
+const Format = "agentsession/0.28"
 
 // FormatMajor is the major version of the format this package reads.
 // Any minor version of it is accepted; files are migrated in memory.
@@ -407,8 +407,11 @@ func (h *Header) fill(now time.Time) {
 // function call output item, interim and late ([MemberInterim],
 // [MemberLate]); a 0.25 file is a 0.26 file that holds neither. 0.27
 // adds a third member of that kind, is_error ([MemberIsError]); a 0.26
-// file is a 0.27 file that holds none.
-const FormatMinor = 27
+// file is a 0.27 file that holds none. 0.28 adds the request member of a
+// compaction, the request that wrote its summary ([SummaryRequest]), and
+// lets an item's from_link name a subsession link; a 0.27 file is a 0.28 file that holds none, and it
+// is read by its form in a file of any minor.
+const FormatMinor = 28
 
 // hashedMinor is the first minor whose entry ids are envelope hashes.
 // A file below it is rehashed on read.

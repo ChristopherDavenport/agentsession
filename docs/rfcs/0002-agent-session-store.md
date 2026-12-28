@@ -1329,7 +1329,7 @@ not by any later leaf:
   `item`, in either of its forms since 0.18, and `trust` from each instructions part of a `config` and of
   a `compaction`'s checkpoint, where RFC 0001 defines them, since 0.17,
   and `requested` and `instructions` from a `compaction` where RFC 0001
-  defines them, since 0.21, for the same reason. For every type, `legacy_id`, `normalised`, `redacted`, and on an `item`
+  defines them, since 0.21, and `request`, since 0.28, for the same reason. For every type, `legacy_id`, `normalised`, `redacted`, and on an `item`
   `response` and `source` are removed as well, since each is provenance
   a provider or a harness minted per run and none reaches the model;
   `response` above all, which a provider mints anew for every call, so

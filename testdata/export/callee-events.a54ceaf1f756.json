@@ -1,0 +1,521 @@
+{
+  "schema_version": "ATIF-v1.8",
+  "session_id": "01995b2a-0000-7000-8000-0000000000fa",
+  "trajectory_id": "sha256:a54ceaf1f756d9da3fd2e3a2c023274fcc944f3d6fd7a32a25482dcc131ab0fb",
+  "agent": {
+    "name": "fixture",
+    "version": "1",
+    "model_name": "gpt-5"
+  },
+  "steps": [
+    {
+      "step_id": 1,
+      "timestamp": "2026-12-27T09:00:03Z",
+      "source": "user",
+      "message": "Have the research agent look into order 7.",
+      "extra": {
+        "agentsession": {
+          "entry_id": "sha256:5c10e69d1d8e76883ad17ca7ac555997c732cffe062938f8b85276e48dfddfa7",
+          "subsessions": [
+            {
+              "entry_id": "sha256:28db30a14710598b6480e3c47d4bc1686e43385f6c85f823303ac060fc5a64ab",
+              "session": "01995b2a-0000-7000-8000-0000000000fb",
+              "spawn_id": "helper",
+              "subagent_trajectory_ref": {
+                "session_id": "01995b2a-0000-7000-8000-0000000000fb",
+                "trajectory_path": "01995b2a-0000-7000-8000-0000000000fb.json",
+                "extra": {
+                  "entry_id": "sha256:28db30a14710598b6480e3c47d4bc1686e43385f6c85f823303ac060fc5a64ab"
+                }
+              }
+            }
+          ],
+          "visible": "sha256:6cad8912350523943d2289af5fe3ba0d42f5b5ebbadab84bd931a7a8c954a923"
+        },
+        "config_entries": [
+          "sha256:aba9317a60385c1480c82ad25a726883cc0f69e43bdc1b1b9583751eeb6cce62"
+        ],
+        "openresponses": {
+          "item": {
+            "type": "message",
+            "role": "user",
+            "content": [
+              {
+                "type": "input_text",
+                "text": "Have the research agent look into order 7."
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "step_id": 2,
+      "timestamp": "2026-12-27T09:00:05Z",
+      "source": "agent",
+      "model_name": "gpt-5",
+      "message": "",
+      "tool_calls": [
+        {
+          "tool_call_id": "call_research",
+          "function_name": "agent_send",
+          "arguments": {
+            "message": "order 7"
+          }
+        }
+      ],
+      "observation": {
+        "results": [
+          {
+            "source_call_id": "call_research",
+            "content": "started",
+            "extra": {
+              "agentsession": {
+                "entry_id": "sha256:b54440b82455d3d24ebf34555f1f419039b62994d7ba93cb8363c96d57421f35"
+              },
+              "openresponses": {
+                "item": {
+                  "type": "function_call_output",
+                  "call_id": "call_research",
+                  "openresponses-experimental.interim": {
+                    "task": "task-r1"
+                  },
+                  "output": "started"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "llm_call_count": 1,
+      "extra": {
+        "agentsession": {
+          "entry_id": "sha256:aef1cd0c02bd9658e6fa43257e635b6d7d227bbe5a3bf0cbbcaea41659f451a7",
+          "visible": "sha256:b11de6b99e9b64d117f157a5e882e76b67e7f0d2401b05b49369e1b4a68f2b9c"
+        },
+        "calls": {
+          "call_research": {
+            "dispatch": {
+              "entry_id": "sha256:68e3388a25f413596b76fc517a47da012f56a8f36960ba0e2693825edb6768f5"
+            }
+          }
+        },
+        "item_entry_ids": [
+          "sha256:d513b3512e16bcc091ffe6acebb02aea890c577885ecc3524f20cf9455120f87"
+        ],
+        "openresponses": {
+          "items": [
+            {
+              "type": "function_call",
+              "id": "fc_1",
+              "call_id": "call_research",
+              "name": "agent_send",
+              "arguments": "{\"message\":\"order 7\"}"
+            }
+          ],
+          "response": {
+            "entry_id": "sha256:aef1cd0c02bd9658e6fa43257e635b6d7d227bbe5a3bf0cbbcaea41659f451a7",
+            "model": "gpt-5",
+            "request_hash": "sha256:b1eb6b6a5dd3761e388ed945989f966687078a375f434ae5b79458bccf6d3bf0",
+            "response_id": "resp_1",
+            "status": "completed",
+            "ts": "2026-12-27T09:00:05Z"
+          }
+        }
+      }
+    },
+    {
+      "step_id": 3,
+      "timestamp": "2026-12-27T09:00:10Z",
+      "source": "agent",
+      "model_name": "gpt-5",
+      "message": "The research agent is on it.",
+      "llm_call_count": 1,
+      "extra": {
+        "agentsession": {
+          "entry_id": "sha256:4a92c2d23a33f27d52263dde5a96a424d4fed82308b3a4c9b6614eedf416984f",
+          "visible": "sha256:c4fb622033c0aa342c9c161d420bf3561c138043ad8d052bc239dd90cb3e9ead"
+        },
+        "item_entry_ids": [
+          "sha256:d858f57b09f408ad2230d9a8cd3a64a6559a1f97656adc6cd83c25a751e3d4b6"
+        ],
+        "openresponses": {
+          "items": [
+            {
+              "type": "message",
+              "id": "msg_resp_2",
+              "status": "completed",
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "The research agent is on it.",
+                  "annotations": []
+                }
+              ]
+            }
+          ],
+          "response": {
+            "entry_id": "sha256:4a92c2d23a33f27d52263dde5a96a424d4fed82308b3a4c9b6614eedf416984f",
+            "model": "gpt-5",
+            "request_hash": "sha256:382d494f323f02f56921fb09b33d42a6c46b10014d5a9aba1f6bac38abb2a886",
+            "response_id": "resp_2",
+            "status": "completed",
+            "ts": "2026-12-27T09:00:10Z"
+          }
+        }
+      }
+    },
+    {
+      "step_id": 4,
+      "timestamp": "2026-12-27T09:00:11Z",
+      "source": "system",
+      "message": "",
+      "extra": {
+        "agentsession": {
+          "entry_id": "sha256:4557159501c3f6b4848e176898a0558e73955c5ed1bf12620f137551e657ab7c",
+          "from_link": "sha256:69acaaac58f5c6e6d700ca17225dd448177f958bfdba21b354e72e10a3811b79",
+          "visible": "sha256:628b14e1fb3e4606b709eb4bac8f9aa275dfaf88a60949644b68f910706868cb"
+        },
+        "item_type": "agenttool:event",
+        "openresponses": {
+          "item": {
+            "data": {
+              "text": "Halfway."
+            },
+            "id": "research/task-r1/1",
+            "name": "a2a.message",
+            "type": "agenttool:event"
+          }
+        },
+        "source": {
+          "kind": "source-event",
+          "ref": "research/task-r1/1",
+          "source": "agents"
+        }
+      }
+    },
+    {
+      "step_id": 5,
+      "timestamp": "2026-12-27T09:00:12Z",
+      "source": "system",
+      "message": "",
+      "extra": {
+        "agentsession": {
+          "entry_id": "sha256:742af39f519dedfb3a065b72a264cbc18e37697ab7772c4187c350d319bdb9be",
+          "from_link": "sha256:28db30a14710598b6480e3c47d4bc1686e43385f6c85f823303ac060fc5a64ab",
+          "visible": "sha256:b18d397d8bc370e54d7bb73bad4870878aa6d3227a616a773461cabda4d5782a"
+        },
+        "item_type": "agenttool:event",
+        "openresponses": {
+          "item": {
+            "data": {
+              "text": "Halfway."
+            },
+            "id": "helper/task-h1/1",
+            "name": "a2a.message",
+            "type": "agenttool:event"
+          }
+        },
+        "source": {
+          "kind": "source-event",
+          "ref": "helper/task-h1/1",
+          "source": "agents"
+        }
+      }
+    },
+    {
+      "step_id": 6,
+      "timestamp": "2026-12-27T09:00:14Z",
+      "source": "agent",
+      "model_name": "gpt-5",
+      "message": "Both are halfway.",
+      "llm_call_count": 1,
+      "extra": {
+        "agentsession": {
+          "entry_id": "sha256:8f52894ad88555aa8382ee941604b51334599de0861d62c73b3145c707481120",
+          "visible": "sha256:02b78c80e82ba71ebf01655a5a16fab67ea53924fab642207b8c86d272742eca"
+        },
+        "item_entry_ids": [
+          "sha256:9f63f66f425446c698e279aeba438a99913307663fd806354d384bb2c1b0cbad"
+        ],
+        "openresponses": {
+          "items": [
+            {
+              "type": "message",
+              "id": "msg_resp_3",
+              "status": "completed",
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "Both are halfway.",
+                  "annotations": []
+                }
+              ]
+            }
+          ],
+          "response": {
+            "entry_id": "sha256:8f52894ad88555aa8382ee941604b51334599de0861d62c73b3145c707481120",
+            "model": "gpt-5",
+            "request_hash": "sha256:6af1201e61a7962e5e458ecd200874f87b1f9fd1a3cb4475871f9886213960e6",
+            "response_id": "resp_3",
+            "status": "completed",
+            "ts": "2026-12-27T09:00:14Z"
+          }
+        }
+      }
+    },
+    {
+      "step_id": 7,
+      "timestamp": "2026-12-27T09:00:15Z",
+      "source": "system",
+      "message": "",
+      "observation": {
+        "results": [
+          {
+            "content": "Order 7 was refunded twice."
+          }
+        ]
+      },
+      "extra": {
+        "agentsession": {
+          "entry_id": "sha256:2a0956467096b21319cf0adc814d26e6bfd22504bdf369c2e97fcfcf67b1142c",
+          "visible": "sha256:7de137628233f27d81f5d39889ecfec9ca4ffc876b38509b53cb4c9447db3e2b"
+        },
+        "late_call_id": "call_research",
+        "openresponses": {
+          "item": {
+            "type": "function_call_output",
+            "call_id": "call_research",
+            "openresponses-experimental.late": {
+              "status": "completed",
+              "task": "task-r1"
+            },
+            "output": "Order 7 was refunded twice."
+          }
+        },
+        "source": {
+          "kind": "callee",
+          "ref": "call_research",
+          "task": "task-r1"
+        }
+      }
+    },
+    {
+      "step_id": 8,
+      "timestamp": "2026-12-27T09:00:17Z",
+      "source": "agent",
+      "model_name": "gpt-5",
+      "message": "Order 7 was refunded twice.",
+      "llm_call_count": 1,
+      "extra": {
+        "agentsession": {
+          "entry_id": "sha256:a54ceaf1f756d9da3fd2e3a2c023274fcc944f3d6fd7a32a25482dcc131ab0fb",
+          "visible": "sha256:b2c0b8817a93eeae9704308ffee97ab9029ee5443d4655428381937cded8a261"
+        },
+        "item_entry_ids": [
+          "sha256:c650a70fdbbe1bb72a36eca5ac5a4c807ffe51be7e147df91460dd8182f9fdc7"
+        ],
+        "openresponses": {
+          "items": [
+            {
+              "type": "message",
+              "id": "msg_resp_4",
+              "status": "completed",
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "output_text",
+                  "text": "Order 7 was refunded twice.",
+                  "annotations": []
+                }
+              ]
+            }
+          ],
+          "response": {
+            "entry_id": "sha256:a54ceaf1f756d9da3fd2e3a2c023274fcc944f3d6fd7a32a25482dcc131ab0fb",
+            "model": "gpt-5",
+            "request_hash": "sha256:72215cc6d62e4baaba8b4299fc714a74ca7b2cf5913cc8b509dcf3e0388f01b6",
+            "response_id": "resp_4",
+            "status": "completed",
+            "ts": "2026-12-27T09:00:17Z"
+          }
+        }
+      }
+    }
+  ],
+  "notes": "total_steps counts the path's 4 model call(s), each response's attempts, folds, branch summaries and calls recorded with their usage alone, and not its 8 steps.",
+  "final_metrics": {
+    "total_prompt_tokens": 0,
+    "total_completion_tokens": 0,
+    "total_cached_tokens": 0,
+    "total_steps": 4
+  },
+  "extra": {
+    "agentsession": {
+      "cwd": "/home/u/proj",
+      "entries": {
+        "sha256:28db30a14710598b6480e3c47d4bc1686e43385f6c85f823303ac060fc5a64ab": {
+          "body": {
+            "rel": "subsession",
+            "session": "01995b2a-0000-7000-8000-0000000000fb",
+            "spawn_id": "helper"
+          },
+          "parent": "sha256:aba9317a60385c1480c82ad25a726883cc0f69e43bdc1b1b9583751eeb6cce62",
+          "ts": "2026-12-27T09:00:02Z",
+          "type": "link"
+        },
+        "sha256:2a0956467096b21319cf0adc814d26e6bfd22504bdf369c2e97fcfcf67b1142c": {
+          "body": {
+            "source": {
+              "kind": "callee",
+              "ref": "call_research",
+              "task": "task-r1"
+            }
+          },
+          "parent": "sha256:8f52894ad88555aa8382ee941604b51334599de0861d62c73b3145c707481120",
+          "ts": "2026-12-27T09:00:15Z",
+          "type": "item"
+        },
+        "sha256:4557159501c3f6b4848e176898a0558e73955c5ed1bf12620f137551e657ab7c": {
+          "body": {
+            "from_link": "sha256:69acaaac58f5c6e6d700ca17225dd448177f958bfdba21b354e72e10a3811b79",
+            "source": {
+              "kind": "source-event",
+              "ref": "research/task-r1/1",
+              "source": "agents"
+            }
+          },
+          "parent": "sha256:4a92c2d23a33f27d52263dde5a96a424d4fed82308b3a4c9b6614eedf416984f",
+          "ts": "2026-12-27T09:00:11Z",
+          "type": "item"
+        },
+        "sha256:4a92c2d23a33f27d52263dde5a96a424d4fed82308b3a4c9b6614eedf416984f": {
+          "parent": "sha256:d858f57b09f408ad2230d9a8cd3a64a6559a1f97656adc6cd83c25a751e3d4b6",
+          "ts": "2026-12-27T09:00:10Z",
+          "type": "response"
+        },
+        "sha256:5c10e69d1d8e76883ad17ca7ac555997c732cffe062938f8b85276e48dfddfa7": {
+          "parent": "sha256:28db30a14710598b6480e3c47d4bc1686e43385f6c85f823303ac060fc5a64ab",
+          "ts": "2026-12-27T09:00:03Z",
+          "type": "item"
+        },
+        "sha256:68e3388a25f413596b76fc517a47da012f56a8f36960ba0e2693825edb6768f5": {
+          "body": {
+            "call_id": "call_research",
+            "target": "sha256:d513b3512e16bcc091ffe6acebb02aea890c577885ecc3524f20cf9455120f87"
+          },
+          "parent": "sha256:aef1cd0c02bd9658e6fa43257e635b6d7d227bbe5a3bf0cbbcaea41659f451a7",
+          "ts": "2026-12-27T09:00:06Z",
+          "type": "dispatch"
+        },
+        "sha256:69acaaac58f5c6e6d700ca17225dd448177f958bfdba21b354e72e10a3811b79": {
+          "body": {
+            "call_id": "call_research",
+            "context": "ctx-r1",
+            "rel": "subsession",
+            "session": "",
+            "task": "task-r1",
+            "url": "https://research.example/a2a"
+          },
+          "parent": "sha256:68e3388a25f413596b76fc517a47da012f56a8f36960ba0e2693825edb6768f5",
+          "ts": "2026-12-27T09:00:07Z",
+          "type": "link"
+        },
+        "sha256:742af39f519dedfb3a065b72a264cbc18e37697ab7772c4187c350d319bdb9be": {
+          "body": {
+            "from_link": "sha256:28db30a14710598b6480e3c47d4bc1686e43385f6c85f823303ac060fc5a64ab",
+            "source": {
+              "kind": "source-event",
+              "ref": "helper/task-h1/1",
+              "source": "agents"
+            }
+          },
+          "parent": "sha256:4557159501c3f6b4848e176898a0558e73955c5ed1bf12620f137551e657ab7c",
+          "ts": "2026-12-27T09:00:12Z",
+          "type": "item"
+        },
+        "sha256:8f52894ad88555aa8382ee941604b51334599de0861d62c73b3145c707481120": {
+          "parent": "sha256:9f63f66f425446c698e279aeba438a99913307663fd806354d384bb2c1b0cbad",
+          "ts": "2026-12-27T09:00:14Z",
+          "type": "response"
+        },
+        "sha256:9f63f66f425446c698e279aeba438a99913307663fd806354d384bb2c1b0cbad": {
+          "body": {
+            "response": "resp_3"
+          },
+          "parent": "sha256:742af39f519dedfb3a065b72a264cbc18e37697ab7772c4187c350d319bdb9be",
+          "ts": "2026-12-27T09:00:13Z",
+          "type": "item"
+        },
+        "sha256:a54ceaf1f756d9da3fd2e3a2c023274fcc944f3d6fd7a32a25482dcc131ab0fb": {
+          "parent": "sha256:c650a70fdbbe1bb72a36eca5ac5a4c807ffe51be7e147df91460dd8182f9fdc7",
+          "ts": "2026-12-27T09:00:17Z",
+          "type": "response"
+        },
+        "sha256:aba9317a60385c1480c82ad25a726883cc0f69e43bdc1b1b9583751eeb6cce62": {
+          "body": {
+            "instructions": "Delegate.",
+            "model": "gpt-5"
+          },
+          "parent": null,
+          "ts": "2026-12-27T09:00:01Z",
+          "type": "config"
+        },
+        "sha256:aef1cd0c02bd9658e6fa43257e635b6d7d227bbe5a3bf0cbbcaea41659f451a7": {
+          "parent": "sha256:d513b3512e16bcc091ffe6acebb02aea890c577885ecc3524f20cf9455120f87",
+          "ts": "2026-12-27T09:00:05Z",
+          "type": "response"
+        },
+        "sha256:b54440b82455d3d24ebf34555f1f419039b62994d7ba93cb8363c96d57421f35": {
+          "parent": "sha256:69acaaac58f5c6e6d700ca17225dd448177f958bfdba21b354e72e10a3811b79",
+          "ts": "2026-12-27T09:00:08Z",
+          "type": "item"
+        },
+        "sha256:c650a70fdbbe1bb72a36eca5ac5a4c807ffe51be7e147df91460dd8182f9fdc7": {
+          "body": {
+            "response": "resp_4"
+          },
+          "parent": "sha256:2a0956467096b21319cf0adc814d26e6bfd22504bdf369c2e97fcfcf67b1142c",
+          "ts": "2026-12-27T09:00:16Z",
+          "type": "item"
+        },
+        "sha256:d513b3512e16bcc091ffe6acebb02aea890c577885ecc3524f20cf9455120f87": {
+          "body": {
+            "response": "resp_1"
+          },
+          "parent": "sha256:5c10e69d1d8e76883ad17ca7ac555997c732cffe062938f8b85276e48dfddfa7",
+          "ts": "2026-12-27T09:00:04Z",
+          "type": "item"
+        },
+        "sha256:d858f57b09f408ad2230d9a8cd3a64a6559a1f97656adc6cd83c25a751e3d4b6": {
+          "body": {
+            "response": "resp_2"
+          },
+          "parent": "sha256:b54440b82455d3d24ebf34555f1f419039b62994d7ba93cb8363c96d57421f35",
+          "ts": "2026-12-27T09:00:09Z",
+          "type": "item"
+        }
+      },
+      "format": "agentsession/0.28",
+      "leaf": "sha256:a54ceaf1f756d9da3fd2e3a2c023274fcc944f3d6fd7a32a25482dcc131ab0fb",
+      "main": true,
+      "visible": "sha256:e01e739f4cca2f9eaddb868dbb3a7c85b3df53b6f720f3b6b31df2e5ec025b2a"
+    },
+    "links": [
+      {
+        "call_id": "call_research",
+        "context": "ctx-r1",
+        "entry_id": "sha256:69acaaac58f5c6e6d700ca17225dd448177f958bfdba21b354e72e10a3811b79",
+        "rel": "subsession",
+        "session": "",
+        "task": "task-r1",
+        "url": "https://research.example/a2a"
+      }
+    ],
+    "openresponses": {
+      "payload": "openresponses/2026-04-24"
+    }
+  }
+}

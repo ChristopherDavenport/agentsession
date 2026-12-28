@@ -321,17 +321,8 @@ var bodyMembers = map[string][]special{
 		{path: memberPath("instructions_omitted", "[]", "source"), role: roleFixed, holds: knownSource},
 		closed(memberPath("omit", "reasoning"), OmitOtherModels),
 	}),
-	TypeCompaction: joined(itemMembers("summary"), itemMembers("pinned", "[]"), settingsMembers("tools", "config"), []special{
+	TypeCompaction: joined(itemMembers("summary"), itemMembers("pinned", "[]"), checkpointMembers(func(e Entry) *Settings { return &e.(*CompactionEntry).Config }, "config"), summaryRequestMembers, []special{
 		{path: memberPath("first_kept"), role: roleEntry, bound: true},
-		{path: memberPath("config", "omit", "items", "[]"), role: roleEntry, set: true, when: func(e Entry) bool { return !e.(*CompactionEntry).Config.Omit.IsZero() }},
-		{path: memberPath("config", "omit", "outputs", "items", "[]"), role: roleEntry, set: true, when: func(e Entry) bool { return e.(*CompactionEntry).Config.Omit.Outputs != nil }},
-		{path: memberPath("config", "omit", "outputs", "groups", "[]", "items", "[]"), role: roleEntry, set: true, when: func(e Entry) bool { return e.(*CompactionEntry).Config.Omit.Outputs != nil }},
-		{path: memberPath("config", "omit", "images", "before"), role: roleEntry, bound: true, when: func(e Entry) bool { i := e.(*CompactionEntry).Config.Omit.Images; return i != nil && i.Before != "" }},
-		{path: memberPath("config", "instructions_parts", "[]", "hash"), role: roleHash},
-		{path: memberPath("config", "instructions_parts", "[]", "source"), role: roleFixed, holds: knownSource},
-		{path: memberPath("config", "instructions_parts", "[]", "trust", "reads", "[]"), role: roleFixed},
-		{path: memberPath("config", "instructions_omitted", "[]", "source"), role: roleFixed, holds: knownSource},
-		closed(memberPath("config", "omit", "reasoning"), OmitOtherModels),
 		{path: memberPath("pinned", "[]", "call_id"), role: roleCallID},
 		{path: memberPath("trust", "reads", "[]"), role: roleFixed, when: func(e Entry) bool { return e.(*CompactionEntry).Trust != nil }},
 	}),
@@ -396,6 +387,42 @@ var bodyMembers = map[string][]special{
 		closed(memberPath("workspace", "kind"), WorkspaceLocal, WorkspaceContainer, WorkspaceRemote),
 	},
 }
+
+// checkpointMembers are the members of the settings a compaction's
+// checkpoint and a summary's request hold at at that are not body text;
+// of returns them, nil for an entry that holds none there.
+func checkpointMembers(of func(Entry) *Settings, at ...string) []special {
+	omit := func(has func(Omit) bool) func(Entry) bool {
+		return func(e Entry) bool {
+			s := of(e)
+			return s != nil && has(s.Omit)
+		}
+	}
+	outputs := omit(func(o Omit) bool { return o.Outputs != nil })
+	return joined(settingsMembers("tools", at...), []special{
+		{path: under(at, "omit", "items", "[]"), role: roleEntry, set: true, when: omit(func(o Omit) bool { return !o.IsZero() })},
+		{path: under(at, "omit", "outputs", "items", "[]"), role: roleEntry, set: true, when: outputs},
+		{path: under(at, "omit", "outputs", "groups", "[]", "items", "[]"), role: roleEntry, set: true, when: outputs},
+		{path: under(at, "omit", "images", "before"), role: roleEntry, bound: true, when: omit(func(o Omit) bool { return o.Images != nil && o.Images.Before != "" })},
+		{path: under(at, "instructions_parts", "[]", "hash"), role: roleHash},
+		{path: under(at, "instructions_parts", "[]", "source"), role: roleFixed, holds: knownSource},
+		{path: under(at, "instructions_parts", "[]", "trust", "reads", "[]"), role: roleFixed},
+		{path: under(at, "instructions_omitted", "[]", "source"), role: roleFixed, holds: knownSource},
+		closed(under(at, "omit", "reasoning"), OmitOtherModels),
+	})
+}
+
+// summaryRequestMembers are the members of a compaction's request that are
+// not body text (RFC 0001, Request of a summary, since 0.28).
+var summaryRequestMembers = joined(itemMembers("request", "items", "[]"), checkpointMembers(func(e Entry) *Settings {
+	if r := e.(*CompactionEntry).Request; r != nil {
+		return &r.Config
+	}
+	return nil
+}, "request", "config"), []special{
+	{path: memberPath("request", "items", "[]", "call_id"), role: roleCallID},
+	{path: memberPath("request", "request_hash"), role: roleHash, when: func(e Entry) bool { return e.(*CompactionEntry).Request != nil }},
+})
 
 // headerMembers are the members of a header that are not text (RFC
 // 0001, The redacted session): those a redaction writes, type, format,

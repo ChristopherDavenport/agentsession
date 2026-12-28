@@ -180,15 +180,20 @@ func (s *Session) PresentedAt(id string) (Context, error) {
 // response's output items and its entry applies to it; one written after
 // the response entry is read as made for the next request and changes
 // nothing here, and nothing in the file can tell otherwise (RFC 0001,
-// presentation).
+// presentation). For a compaction it is what was sent for the
+// request of its summary, with the presentations in force on the path that
+// was summarised.
 func (s *Session) PresentedFor(id string) (Context, error) {
 	e, ok := s.Entry(id)
 	if !ok {
 		return Context{}, fmt.Errorf("agentsession: %w: %s", ErrNoEntry, id)
 	}
+	if c, ok := e.(*CompactionEntry); ok {
+		return s.summaryContext(c.Parent, c, true, true)
+	}
 	resp, ok := e.(*ResponseEntry)
 	if !ok {
-		return Context{}, fmt.Errorf("agentsession: entry %s is a %s, not a response", id, e.EntryType())
+		return Context{}, fmt.Errorf("agentsession: entry %s is a %s, whose request the format does not record", id, e.EntryType())
 	}
 	path := s.Path(id)
 	return Presented(withoutOutputs(path[:len(path)-1], resp))

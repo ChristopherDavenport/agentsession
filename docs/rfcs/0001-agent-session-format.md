@@ -1,6 +1,6 @@
 # RFC 0001: Agent Session Format
 
-Status: draft 0.27
+Status: draft 0.28
 Author: Christopher Davenport
 Discussion: to be opened against this repository, then proposed to the
 Open Responses community as a companion specification.
@@ -641,22 +641,32 @@ One conversation item in the payload profile.
   labels. 0.20 asked for the entry's `trust` as written, and none when
   it carried none, so a verifier of 0.20 refuses the wider copy. The policy a harness applies by
   trust, to ask, refuse or taint a session, is its own.
-- `from_link` MAY name, by `id`, a `peer` link entry before the item on
-  its path, other than a cancel notice, since 0.14: the item carries
-  that callee's later report, as a peer whose work outlives its call
-  delivers its result some turns after the call's output acknowledged
-  it. It is provenance. It does not make the call answered, which
-  `link` decides from the call's output alone, and it reaches no
-  request. A writer MUST NOT write one that names anything else, a
+- `from_link` MAY name, by `id`, the link entry of a callee before the
+  item on its path: a `peer` link since 0.14, and since 0.28 a
+  `subsession` link too, a call's or a host-started child's, in this
+  store or another system; never a cancel notice. The item carries that
+  callee's report outside its call's output, as a peer whose work
+  outlives its call delivers its result some turns after the call's
+  output acknowledged it, and as an agent whose work goes on past its
+  call's turn says something while it works. The item MAY be the output
+  of another call, one that reached no callee of its own and gives a
+  report of this one, such as a call that reads or cancels the work an
+  earlier call began. The one who writes the item knows whose words it
+  holds, and no reader can tell from the item. It is provenance. It does
+  not make the call of the link answered, which `link` decides from that
+  call's output alone, and an output that carries it answers its own
+  call as any does. It reaches no request. A writer MUST NOT write one that names anything else, a
   cancel notice included; a reader keeps a `from_link` that is not a
   non-empty string as a member it does not know, and a tool that checks
-  a file reports one that names no `peer` link before the item on its
-  path, or names a cancel notice, which names no callee of its own but
-  the link it is about. An item MAY carry
+  a file reports one that names no `peer` or `subsession` link before
+  the item on its path, or names a cancel notice, which names no callee
+  of its own but the link it is about. It does so by this rule in a file
+  of any minor, since a file raised to 0.28 holds the entries written
+  before the raise. An item MAY carry
   `source` beside it, the harness's own trigger for the delivery. The
   reference points back, into this file, at an entry already written,
-  so writing and verifying the file needs nothing from the peer's
-  record, and the peer's record names nothing of this one.
+  so writing and verifying the file needs nothing from the callee's
+  record, and the callee's record names nothing of this one.
 - Members of a `function_call_output` item, defined with the
   payload profile's shared extensions (openresponses,
   `docs/extensions.md`), have a meaning on a path: `interim` and
@@ -1413,6 +1423,82 @@ left. `summary` is an item that enters context. `trust` MAY be on a
 `branch_summary`, since 0.15, as on a `compaction`: the trust of the
 path `from` names, since the summary was made from that branch.
 
+### Request of a summary
+
+A summary is a model's output, and every request after it rests on it,
+so a reader has to be able to say what the model that wrote it was sent.
+`request` MAY be on a `compaction`, since 0.28: the request of the model
+call whose answer `summary` is, the last one where the harness asked
+again.
+
+```json
+{"type":"compaction","id":"…","parent":"…","ts":"…",
+ "first_kept":"entry-id","summary":{…item…},"config":{…},
+ "request":{"config":{"model":"…","reasoning":{"effort":"none"},
+                      "omit":{"items":["reasoning-entry-id"],
+                              "images":{"keep":0,"placeholder":"[image not shown]"}},
+                      "extra":{"max_output_tokens":8192}},
+            "items":[{"type":"message","role":"user","content":[…]}],
+            "request_hash":"sha256:…"}}
+```
+
+The path holds the most of that request, the context the summary stands
+for, so the member holds the rest, in the words the format has:
+
+- `config`, required, is the settings the request was sent under, in the
+  shape of a compaction's checkpoint, and whole: nothing in force on the
+  path is inherited, so a request sent with no instructions and no tools
+  has none here. `instructions` is written as the one string;
+  `instructions_parts` and `instructions_omitted` are not.
+- `items` are the items the request held after the context, in order: as
+  a rule the prompt that asked for the summary, a person's instructions
+  among it.
+- `request_hash` is that of a `response`: the hash of the canonical
+  request, as Request hash says. A writer writes it only when the request
+  it sent is the one the steps below rebuild, and none otherwise.
+
+A reader rebuilds the request so:
+
+1. Take the path the summary was made from, the path to the compaction's
+   `parent`.
+2. Build the item list of that path by the context algorithm, an earlier
+   compaction on it included, with no `omit` applied.
+3. Leave out the items of the entries from `first_kept` on. An earlier
+   compaction's `summary` and `pinned` items stay, wherever on the path
+   it was written.
+4. Apply `config`'s `omit` to what remains, as the `omit` in force at the
+   end of the path (Items left out of the context). The one the path has
+   in force does not apply.
+5. Append `items`. The request is `config` and that list, in the
+   canonical form of the context algorithm's step 5.
+
+What the model was not sent as the entry holds it MUST be recorded as
+what it was: an item left out, such as a reasoning item the summarising
+model cannot read, in `omit`'s `items`; an image or an output sent as a
+placeholder in its `images` or `outputs`. An item sent in another form is
+a `presentation`'s to say, in force on the path summarised, and no
+`request_hash` covers it, as there. A writer that can say a difference
+by none of these MUST NOT write a `request_hash`, and a reader MUST NOT
+give a request rebuilt without one as what the model was sent.
+
+So a reader tells three cases apart: the request rebuilds and matches
+its hash; it rebuilds and does not, which is a divergence as a
+response's is; and there is nothing to check it against, with no
+`request` or no `request_hash`. The third is no failure. It is every
+record of a writer before 0.28, and a fold whose summary no request made.
+
+A server-side compaction is a request too: `config` names the model it
+was asked of, when one was named, there are no `items`, and
+`request_hash` is of the input handed over. What the service put around
+that input, its prompt, and the model it chose when none was named, are
+never known to the caller and so never recorded, nor is what the
+encrypted item it returned says.
+
+`request` is a record member: it is part of no context and of no request
+after it, and RFC 0002's context hash leaves it out. A reader takes it by
+its form in a file of any minor, and keeps one in another form as a
+member it does not know.
+
 ### `presentation`
 
 What was sent to the model in place of entries on the path, where
@@ -1646,7 +1732,7 @@ Why a run started and how it ended. Two entries per run, paired by
 
   - an item carrying `copied_from`, which another session's
     conversation holds;
-  - an item carrying `from_link`, which carries a peer's report;
+  - an item carrying `from_link`, which carries a callee's report;
   - an item carrying `instructions_part`, which the harness composed
     (`item`).
 
@@ -2507,8 +2593,10 @@ call's output follows its link, the link belongs to the call's last
 `dispatch` before the output, no cancel notice names the link, and no
 `answer` decision of the call comes between the link and the output,
 which would make the output the harness's; a reader concludes nothing
-of a link that is not so. A peer's later report, delivered after the
-call's output, is an `item` whose `from_link` names the link. The header check above is the in-store
+of a link that is not so. What a callee reports outside the call's
+output, a peer's result after it, what an agent says while it works or
+what a later call reads of it, is an `item` whose `from_link` names the
+link. The header check above is the in-store
 subsession's alone: a callee in another system did not derive its
 session from this one, so a verifier does not check a link carrying
 `url` against it. A link without `url` is checked as it was, in a file
@@ -2564,11 +2652,21 @@ cost of each session that a `subsession` link on the path names,
 cancel notices excepted. A session that several
 links name is counted once. A child's cost is the cost of the child's
 path to the leaf named in `parents` by the entry that carries the
-call's output, or, for a child the host started, by the first entry
-after its link on the path whose `parents` names an entry of that
-child. When no leaf is named, it is the cost of the path to the
+call's output. When no leaf is named, it is the cost of the path to the
 leaf a reader resuming the child would take (File; in a store, its
-head). When the links naming one child count it at different leaves,
+head). The cost of a child the host started is that of the union of its
+paths, each entry once, to every entry of it that an entry after its
+link on the path names in `parents`, and to the leaf a reader resuming
+it would take, whether or not one is named. Such a child may answer many
+times, the `response` that paid for an answer follows the item named, and
+the child may work on when no answer is taken, so a count that stopped at
+an entry named would report less than was spent. Two things follow, as
+they always did for a child with no entry named. The cost of a path that
+holds the child's link grows as the child works on, an older path's too.
+And a link on a fork's prefix names a child of the origin's, so what the
+child does later, for the origin, is counted for the fork too. This is so since 0.27, as changed after its first
+writers were released; a reader before counted such a child to the first
+entry named alone, or to the leaf of a resume when none was. When the links naming one child count it at different leaves,
 its cost is that of the union of those paths, each entry once, so the
 prefix they share is counted once. The child's cost is computed by this same rule, so it includes
 the child's own children. Each model call is priced as the reader
@@ -2599,8 +2697,11 @@ cannot price, says so as well.
 A reader MUST say when it could not read or price a child. It leaves
 that child out rather than guess, and it MUST say which leaf it took
 for a child that no `parents` names. A `subsession` callee in another
-system whose session the reader does not hold is delegated work it
-cannot count: it MUST say so, apart from a child it could not read.
+system is delegated work it cannot count: it MUST say so, apart from a
+child it could not read. The `session` beside a `url` is that system's
+word, so a reader MUST NOT look it up among the sessions it holds,
+whatever its ID: a callee that named one of the reader's own would have
+that session's work counted, or shown, as its own.
 Some sessions are not this path's delegated work, and this rule does
 not count them: a `peer` callee, whose record is its own, and a session
 named by `judged_by` or `fork_of`. A reader that counts one of these
@@ -2956,8 +3057,8 @@ A redactor:
   entries it wrote — `parents` into this file, `target`, `first_kept`,
   `from`, `queued_from`, `from_link`, `omit`'s `items`, `outputs`'
   `items`, a `groups` element's `items` and `images`' `before` in a
-  `config` and in a compaction's
-  checkpoint, and `instructions_omitted`'s `of` where it
+  `config`, in a compaction's
+  checkpoint and, since 0.28, in a summary's `request`, and `instructions_omitted`'s `of` where it
   is defined — and the header's `base`. A member of one of those names
   in a form or place this document does not define there is body text,
   not a reference;
@@ -3135,7 +3236,10 @@ A redactor:
   redacted from it. It SHOULD give one to a response made from entries
   that carried one, and MUST NOT give one to a response made from an
   entry whose `request_hash` did not verify in the original, so that a
-  redaction never certifies a request the original could not.
+  redaction never certifies a request the original could not. The
+  `request_hash` of a summary's `request`, since 0.28, is held to the
+  same rule, and that member's `config` and `items` to the rules of a
+  compaction's checkpoint and `pinned` items.
 
 Some strings tie entries together: a `call_id` pairs a call with its
 output, dispatch and links, and, since 0.23, with the `ref` of a
@@ -3449,7 +3553,12 @@ holding `entry_id`, `spawn_id`, `session` and, for a child the document
 embeds or references, `subagent_trajectory_ref`, in the `extra` of the
 next step, or of the top-level `extra` when no step follows, as a
 `custom` entry does, and the root's `total_cost_usd` counts it as
-delegated work, as `link` says. `run`,
+delegated work, as `link` says. The document embeds it at one path: of
+the entries that rule counts it to, each one named and the resume leaf,
+the path that holds the most, the resume leaf's when others hold as
+many. The reference names each of them that is not on that path in a
+list, `child_leaves_left_out`, in its `extra`, and the root `notes` say
+that one was left out. `run`,
 `dispatch`, `result`, `decision` and `queued` entries have no step of their own.
 A run's `source`, its start `ref` as `trigger`, its end `reason` and
 its end `ref` as `cause` travel under `run` in the `extra` of the first
@@ -3685,7 +3794,7 @@ request is rebuilt from the path.
 An output's entry marked `failed` carries `failed: true` under
 `agentsession` in the `extra` of the observation result, or step, it
 maps to, and an `item` carrying `from_link` carries it there in its
-step's `extra`, so a reader tells a failed call and a peer's late
+step's `extra`, so a reader tells a failed call and a callee's
 report from any other. An `item` carrying `instructions_part` carries it
 there in its step's `extra` too, as written, an object or a list, so a
 reader tells a composed layer from a person's input.
@@ -3736,7 +3845,8 @@ ATIF defines `total_cost_usd` to include subagents. The root's
 delegated, counted as `link` says of a reader that reports cost: each
 child once, over the union of the paths its links name, whether or not
 the document embeds one trajectory of it or several. The root `notes`
-says so, and says how many children it counted at a resume leaf. The
+says so, and says how many children it counted at a resume leaf for
+want of one named. The
 token totals and `total_steps` stay the path's, as ATIF defines them
 over the steps. A child the projection could not read or price is not
 counted, and the notes say that the cost excludes it.
@@ -3987,7 +4097,12 @@ entry wrote, a fold the budget forced carrying neither `requested` nor
 hashed and verifying, a successor whose first config carries the parts
 in force at its predecessor's leaf, an `untrusted` memory part and a
 `private` instruction file, each with its `trust`, so its path's trust
-holds both from its first entry, and
+holds both from its first entry, two folds that
+record the request of their summary, each rebuilding to its hash, with a
+reasoning item left out, an image sent as a placeholder and an earlier
+summary and its pins among the input, a fold with no `request` beside
+them, events whose `from_link` names the `subsession` link of a call to
+another system and of a child the host started, and
 negative cases, each a file broken in one way, for a drained item
 that drops its queued entry's `trust`, a broken parent link,
 a truncated last line, an unknown type, a file with a `base` holding a
@@ -4004,6 +4119,8 @@ a `target`
 naming another call, a repeated `call_id`, an empty `call_id`, a `run`
 start whose `source` is not the shape of its segment, a response whose
 recorded hash is the request an `omit` in force leaves an item out of,
+a summary's `request` whose `items` are not the ones its hash was taken
+over,
 an `outputs` that lists an entry the default group in force holds in a
 group of its own, which a reader takes as changing nothing and the
 response after it is hashed so, an `instructions_part` on an output,
@@ -4034,6 +4151,27 @@ item as payload, ATIF's discipline about copied context and
 versioning, and adds the entries that none of them record: runs,
 dispatches and decisions, environment, outcome and cross-session links.
 
+## Changes since 0.27
+
+A record member of a `compaction`, and more links that an `item` may
+name. A 0.27 file is a 0.28 file that holds neither, no hash changes, and
+the context algorithm is unchanged. A writer of 0.28 raises every file it
+appends to, as Versioning says, so every reader of 0.27 refuses those
+files until it is upgraded.
+
+- `request` is the request that wrote the summary: its settings, among
+  them what was left out or replaced, the items added after the context,
+  and its `request_hash` (Request of a summary). Until 0.28 a summary was
+  the one model output on a path whose request nothing could rebuild,
+  though every request after it rests on it.
+
+- `from_link` names a `subsession` link as well as a `peer` one. It could
+  name a `peer` alone while a subsession's work ended with its call; work
+  is now held past its call's turn, and what such a callee says before
+  its result reached the caller as an input, or as the output of a call
+  that reads its work, that nothing tied to it. The meaning is what it
+  was. 0.28 applies the rule to a file of any minor.
+
 ## Changes since 0.26
 
 One more member of an output item that the payload profile's shared
@@ -4045,6 +4183,33 @@ changes, and the context algorithm is unchanged.
   not a status: a late output may be `completed` and an error at
   once. Writers write only `true`; a checker reports a value that is
   no boolean.
+
+### Changed after writers of 0.27 were released
+
+A rule for a reader that reports cost, written into this document after
+writers of 0.27 were released. It changes nothing a file may hold, how
+its context is built or any entry hash, so the format stays 0.27.
+
+- A child the host started is counted over the union of its paths to
+  every entry of it named in `parents` after its link and to its resume
+  leaf (`link`, Cost across sessions). 0.19 to 0.27 as first released
+  counted it to the first entry named, which was written for a child
+  that answers once: of an agent the host converses with, the work
+  after its first answer was left out, and so was the `response` of the
+  answer itself, which follows its item. A reader applies the rule to a
+  file of any minor. It counts every call it counted
+  before, and the same ones where no entry of the child is named. The
+  count of a child with an entry named now grows as the child works on,
+  as that of one with none did. A call's own child is counted as before.
+- The ATIF projection embeds such a child at the path that holds the
+  most of those entries, and names the ones it leaves out (Projections,
+  ATIF). It embedded the path to the first entry named, so a document
+  showed less of the child than its cost counted.
+- A reader does not look up the `session` of a `subsession` link that
+  carries a `url` among the sessions it holds (`link`, Cost across
+  sessions), and the ATIF projection embeds nothing for one, a child the
+  host started included. A reader before counted such a callee when it
+  held a session of that ID.
 
 ## Changes since 0.25
 
