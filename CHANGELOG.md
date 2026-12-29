@@ -7,8 +7,10 @@ versions may break the API.
 
 ## Unreleased
 
-- Dependencies: openresponses v0.0.27, up from v0.0.23, in the root, `otel`
-  and `sqlite`.
+- **Breaking.** The module requires Go 1.26 (was 1.25), as openresponses
+  does from v0.0.28. A module that requires this one has to declare Go 1.26
+  too.
+- Dependencies: openresponses v0.0.28, up from v0.0.23.
 
 ## v0.0.49 - 2026-12-27
 

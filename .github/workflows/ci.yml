@@ -15,9 +15,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 1.26 is the floor the sqlite and otel modules declare, and this
-        # job builds all three modules; stable is the current release.
-        # The root's own floor, 1.25, is the root job's.
+        # 1.26 is the floor every module declares; stable is the current
+        # release.
         go: ["1.26.x", "stable"]
     steps:
       - uses: actions/checkout@v7
@@ -39,18 +38,18 @@ jobs:
       - name: Test (library and nested modules)
         run: make test
 
-  # The root module declares go 1.25, below the nested modules' 1.26, so
-  # it is tested alone on 1.25, outside the workspace, as a consumer
+  # The root module is tested alone on its floor, 1.26, outside the
+  # workspace, as a consumer
   # that takes only the root builds it. This is what notices a change,
   # such as a dependency update, that raises the root's floor.
   root:
-    name: Test root module (Go 1.25.x)
+    name: Test root module (Go 1.26.x)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
-          go-version: "1.25.x"
+          go-version: "1.26.x"
           cache-dependency-path: go.sum
       - name: Vet
         run: GOWORK=off go vet ./...
