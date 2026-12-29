@@ -5,6 +5,11 @@ All user-visible changes to this library. The format follows
 uses [Semantic Versioning](https://semver.org/); before v1.0.0 minor
 versions may break the API.
 
+## Unreleased
+
+- Dependencies: openresponses v0.0.27, up from v0.0.23, in the root, `otel`
+  and `sqlite`.
+
 ## v0.0.49 - 2026-12-27
 
 - **Breaking (format): Format 0.28 (RFC 0001, draft 0.28).** `Format`
